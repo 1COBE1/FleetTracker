@@ -27,7 +27,12 @@ public class SignalRHandler : INotificationHandler<EventPersisted>
         {
             case LocationUpdated e:
                 await SendAsync("FleetUpdate",
-                    new FleetUpdateDto(e.VehicleId, e.Latitude, e.Longitude, e.Speed, e.TripId), ct);
+                    new FleetUpdateDto(e.VehicleId, e.Latitude, e.Longitude, e.Speed, e.Heading,
+                        e.DistanceDelta, e.Timestamp, e.TripId), ct);
+                break;
+
+            case EtaChanged e:
+                await SendAsync("EtaChanged", new EtaChangedDto(e.TripId, e.StopId, e.NewEta), ct);
                 break;
 
             case StopApproached e:

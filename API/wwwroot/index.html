@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>FleetTracker</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230B6EF3'/%3E%3Cpath d='M16 6l8 19-8-4.5L8 25z' fill='white'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="anonymous"
+          integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H">
+    <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+    <aside class="panel">
+        <header>
+            <h1>FleetTracker</h1>
+            <span id="connection" class="connection" role="status">Connecting</span>
+        </header>
+
+        <dl class="tiles">
+            <div><dt>On the road</dt><dd id="on-the-road">–</dd></div>
+            <div><dt>Driven today</dt><dd><span id="distance">–</span> <small>km</small></dd></div>
+            <div><dt>Stops today</dt><dd id="stops">–</dd></div>
+            <div><dt>Alerts today</dt><dd id="alerts">–</dd></div>
+        </dl>
+
+        <section class="vehicles">
+            <h2>Vehicles</h2>
+            <button id="show-all" class="link" type="button">Show all on map</button>
+            <ul id="vehicles"></ul>
+            <p id="no-vehicles" class="empty" hidden>
+                No vehicles yet. Stop the API and start it with some:<br>
+                <code>dotnet run --project API -- demo</code>
+            </p>
+        </section>
+
+        <section class="activity">
+            <h2>Activity</h2>
+            <ol id="activity"></ol>
+            <p id="no-activity" class="empty">Stops, alerts and finished trips appear here.</p>
+        </section>
+    </aside>
+
+    <main>
+        <div id="map"></div>
+
+        <section id="trip" class="trip" aria-label="Selected trip" hidden>
+            <header>
+                <div>
+                    <h2 id="trip-vehicle"></h2>
+                    <p id="trip-driver"></p>
+                </div>
+                <button id="close-trip" class="close" type="button" aria-label="Close trip">×</button>
+            </header>
+
+            <dl class="figures">
+                <div><dt>Speed</dt><dd><span id="trip-speed">–</span> <small>km/h</small></dd></div>
+                <div><dt>Driven</dt><dd><span id="trip-distance">–</span> <small>km</small></dd></div>
+                <div><dt>Alerts</dt><dd id="trip-alerts">–</dd></div>
+            </dl>
+
+            <h3>Stops</h3>
+            <ol id="trip-stops" class="stops"></ol>
+
+            <h3>Event stream <span id="trip-event-count"></span></h3>
+            <ol id="trip-events" class="events"></ol>
+        </section>
+    </main>
+
+    <!-- A row in the vehicle list -->
+    <template id="vehicle-row">
+        <li>
+            <button type="button" class="vehicle">
+                <span class="name"></span>
+                <span class="speed"></span>
+                <span class="driver"></span>
+                <span class="arrival"></span>
+                <span class="progress"></span>
+            </button>
+        </li>
+    </template>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="anonymous"
+            integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH"></script>
+    <script src="https://unpkg.com/@microsoft/signalr@10.0.0/dist/browser/signalr.min.js" crossorigin="anonymous"
+            integrity="sha384-WlPNGnp2GG/eMuGnbuG2p5ov9pzHsqoPQbzjOz61V608d7JfDa+3abt0YOoyUwU5"></script>
+    <script type="module" src="dashboard.js"></script>
+</body>
+</html>

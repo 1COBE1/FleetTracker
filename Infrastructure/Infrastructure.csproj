@@ -15,4 +15,8 @@
 		<ProjectReference Include="..\Application\Application.csproj" />
 	</ItemGroup>
 
+	<ItemGroup>
+		<EmbeddedResource Include="..\database\schema.sql" LogicalName="schema.sql" />
+	</ItemGroup>
+
 </Project>

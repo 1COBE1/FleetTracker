@@ -83,6 +83,15 @@ Conventions:
   - Completed: success
 - A small legend is shown in the bottom-left for quick scanning.
 
+## Web dashboard
+
+`API/wwwroot` holds one page (`index.html`, `dashboard.css`, `dashboard.js`), served by the API at `/`.
+
+- **Colors** are CSS variables at the top of `dashboard.css`, based on the tokens above, with a second set for dark mode. Text and status colors are a step darker or lighter than the tokens where contrast needs it.
+- **Layout**: side panel with today's totals, vehicles and activity; map; a card over the map for the selected trip. On phones the map is on top and the card slides over the list.
+- **Status is never color alone**: stops show a number or a check mark, activity has an icon, standing vehicles are dots and moving ones arrows.
+- **Motion**: markers glide from one update to the next. This is off when the system asks for reduced motion.
+
 ## Page examples
 
 - **Trip lists**

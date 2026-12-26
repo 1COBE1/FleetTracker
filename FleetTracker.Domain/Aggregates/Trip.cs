@@ -14,6 +14,9 @@ public class Trip : AggregateRoot
     public const double ArrivalRadiusKm = 0.10;
     public const double ApproachRadiusKm = 0.50;
 
+    // A vehicle crawling through a bend would otherwise seem hours away
+    public const double MinEtaSpeed = 20;   // km/h
+
     private readonly List<TripStop> _stops = [];
     private Location? _lastLocation;
 
@@ -87,7 +90,7 @@ public class Trip : AggregateRoot
     {
         if (NextStop is not { } stop || speed <= 0) return;
 
-        var hours = location.DistanceTo(stop.Location) / speed;
+        var hours = location.DistanceTo(stop.Location) / Math.Max(speed, MinEtaSpeed);
         Raise(new EtaChanged(Id, stop.StopId, stop.EstimatedArrival ?? now, now.AddHours(hours)));
     }
 

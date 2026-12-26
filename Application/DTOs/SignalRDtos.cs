@@ -5,7 +5,16 @@ public record FleetUpdateDto(
     double Latitude,
     double Longitude,
     double Speed,
+    double Heading,             // degrees, 0 is north
+    double DistanceDelta,       // km since the previous update
+    DateTimeOffset Timestamp,
     Guid TripId
+);
+
+public record EtaChangedDto(
+    Guid TripId,
+    Guid StopId,
+    DateTimeOffset EstimatedArrival
 );
 
 public record StopApproachingDto(

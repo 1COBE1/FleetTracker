@@ -21,10 +21,18 @@ public class DashboardController : ControllerBase
         return Ok(positions);
     }
 
-    [HttpGet("alerts")]
-    public async Task<IActionResult> GetAlerts()
+    /// <summary>Totals since a moment the caller picks, such as its own midnight.</summary>
+    [HttpGet("summary")]
+    public async Task<IActionResult> GetSummary([FromQuery] DateTimeOffset since)
     {
-        var alerts = await _queries.GetAlertsAsync();
+        var summary = await _queries.GetSummaryAsync(since.UtcDateTime);
+        return Ok(summary);
+    }
+
+    [HttpGet("alerts")]
+    public async Task<IActionResult> GetAlerts([FromQuery] int limit = 100)
+    {
+        var alerts = await _queries.GetAlertsAsync(limit);
         return Ok(alerts);
     }
 }

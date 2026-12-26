@@ -22,7 +22,7 @@ public class SqlFleetQueries(string connectionString) : IFleetQueries
 
     public Task<IEnumerable<VehicleView>> GetVehiclesAsync() => QueryAsync<VehicleView>(@"
         SELECT VehicleId, VehicleName, LicensePlate,
-               Latitude, Longitude, Speed,
+               Latitude, Longitude, Speed, Heading,
                Status, ActiveTripId, LastUpdateUtc
         FROM LiveMapView
         ORDER BY VehicleName");
@@ -52,8 +52,20 @@ public class SqlFleetQueries(string connectionString) : IFleetQueries
         ORDER BY SequenceNumber",
         new { TripId = tripId });
 
-    public Task<IEnumerable<SafetyAlertView>> GetAlertsAsync()
-        => QueryAsync<SafetyAlertView>($"{SelectAlerts} ORDER BY OccurredAt DESC");
+    public async Task<FleetSummary> GetSummaryAsync(DateTime sinceUtc)
+        => (await QueryAsync<FleetSummary>(@"
+            SELECT COUNT(*) AS Trips,
+                   ISNULL(SUM(DistanceTraveled), 0) AS DistanceKm,
+                   ISNULL(SUM(StopsCompleted), 0) AS StopsCompleted,
+                   ISNULL(SUM(AlertsCount), 0) AS Alerts
+            FROM TripStatusView
+            WHERE StartedAt >= @SinceUtc",
+            new { SinceUtc = sinceUtc })).Single();
+
+    public Task<IEnumerable<SafetyAlertView>> GetAlertsAsync(int limit)
+        => QueryAsync<SafetyAlertView>(
+            $"{SelectAlerts} ORDER BY OccurredAt DESC OFFSET 0 ROWS FETCH NEXT @Limit ROWS ONLY",
+            new { Limit = Math.Clamp(limit, 1, 1000) });
 
     public Task<IEnumerable<SafetyAlertView>> GetAlertsAsync(Guid tripId)
         => QueryAsync<SafetyAlertView>(

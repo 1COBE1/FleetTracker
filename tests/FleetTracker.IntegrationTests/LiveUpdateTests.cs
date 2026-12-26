@@ -19,7 +19,7 @@ public class LiveUpdateTests(FleetApi api)
                 options.Transports = HttpTransportType.LongPolling;
             })
             .Build();
-        foreach (var method in new[] { "TripStatusChanged", "FleetUpdate", "StopApproaching", "StopCompleted", "SafetyAlert" })
+        foreach (var method in new[] { "TripStatusChanged", "FleetUpdate", "EtaChanged", "StopApproaching", "StopCompleted", "SafetyAlert" })
             connection.On<JsonElement>(method, payload => received.Enqueue((method, payload)));
         await connection.StartAsync();
 
@@ -32,8 +32,11 @@ public class LiveUpdateTests(FleetApi api)
 
         string[] expected =
         [
-            "TripStatusChanged", "FleetUpdate", "StopApproaching", "FleetUpdate", "StopCompleted",
-            "SafetyAlert", "TripStatusChanged"
+            "TripStatusChanged",
+            "FleetUpdate", "StopApproaching", "EtaChanged",     // to the first stop
+            "FleetUpdate", "StopCompleted", "EtaChanged",       // to the second one
+            "SafetyAlert",
+            "TripStatusChanged"
         ];
         for (var i = 0; i < 100 && received.Count < expected.Length; i++) await Task.Delay(50);
 

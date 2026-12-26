@@ -27,7 +27,7 @@ public class ReadModelProjector
 
         LocationUpdated e => ExecuteAsync(transaction, @"
             UPDATE LiveMapView
-            SET Latitude = @Latitude, Longitude = @Longitude, Speed = @Speed,
+            SET Latitude = @Latitude, Longitude = @Longitude, Speed = @Speed, Heading = @Heading,
                 Status = @Status, LastUpdateUtc = @UpdatedAt
             WHERE VehicleId = @VehicleId;
 
@@ -36,7 +36,7 @@ public class ReadModelProjector
             WHERE TripId = @TripId",
             new
             {
-                e.VehicleId, e.TripId, e.Latitude, e.Longitude, e.Speed, e.DistanceDelta,
+                e.VehicleId, e.TripId, e.Latitude, e.Longitude, e.Speed, e.Heading, e.DistanceDelta,
                 Status = nameof(VehicleStatus.Active), UpdatedAt = e.Timestamp.UtcDateTime
             }),
 

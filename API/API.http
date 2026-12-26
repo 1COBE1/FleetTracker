@@ -40,6 +40,12 @@ Content-Type: application/json
 ### Active trips
 GET {{host}}/api/trips/active
 
+### Totals since a moment, for the web dashboard
+GET {{host}}/api/dashboard/summary?since=2026-01-01T00:00:00Z
+
+### Latest harsh brakes
+GET {{host}}/api/dashboard/alerts?limit=10
+
 ### End the trip
 POST {{host}}/api/trips/{{tripId}}/end
 

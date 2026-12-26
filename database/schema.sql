@@ -1,5 +1,6 @@
 -- FleetTracker schema for SQL Server / LocalDB.
--- Run it against an existing, empty database. Safe to re-run: tables that exist are left alone.
+-- The API runs this at startup in development (see DatabaseSetup). Safe to re-run: tables that
+-- exist are left alone. To set up another server by hand, run it on an empty database.
 
 -- ---------------------------------------------------------------------------
 -- Event store: append-only, the source of truth.

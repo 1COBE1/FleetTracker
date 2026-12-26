@@ -6,6 +6,7 @@ namespace FleetTracker.Application.Abstractions;
 public interface IFleetQueries
 {
     Task<IEnumerable<VehicleView>> GetVehiclesAsync();
+    Task<FleetSummary> GetSummaryAsync(DateTime sinceUtc);
 
     Task<TripView?> GetTripAsync(Guid tripId);
     Task<IEnumerable<TripView>> GetActiveTripsAsync();
@@ -13,6 +14,6 @@ public interface IFleetQueries
     Task<bool> HasActiveTripAsync(Guid vehicleId);
     Task<IEnumerable<TripStopView>> GetStopsAsync(Guid tripId);
 
-    Task<IEnumerable<SafetyAlertView>> GetAlertsAsync();
+    Task<IEnumerable<SafetyAlertView>> GetAlertsAsync(int limit);     // the latest ones
     Task<IEnumerable<SafetyAlertView>> GetAlertsAsync(Guid tripId);
 }

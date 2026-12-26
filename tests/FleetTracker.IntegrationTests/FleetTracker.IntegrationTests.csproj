@@ -23,9 +23,4 @@
     <ProjectReference Include="..\..\API\API.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <!-- The tests create their database from the same script as everyone else -->
-    <None Include="..\..\database\schema.sql" Link="schema.sql" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-
 </Project>

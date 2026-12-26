@@ -10,6 +10,7 @@ public record VehicleView
     public double Latitude { get; init; }           // (0, 0) until the first location update
     public double Longitude { get; init; }
     public double? Speed { get; init; }             // km/h
+    public double? Heading { get; init; }           // degrees, 0 is north
     public string Status { get; init; } = string.Empty;
     public Guid? ActiveTripId { get; init; }
     public DateTime LastUpdateUtc { get; init; }
@@ -44,6 +45,15 @@ public record TripStopView
     public string Status { get; init; } = string.Empty;
     public DateTime? EstimatedArrival { get; init; }
     public DateTime? ActualArrival { get; init; }
+}
+
+/// <summary>Totals over all trips started since a moment, such as midnight.</summary>
+public record FleetSummary
+{
+    public int Trips { get; init; }
+    public double DistanceKm { get; init; }
+    public int StopsCompleted { get; init; }
+    public int Alerts { get; init; }
 }
 
 public record SafetyAlertView

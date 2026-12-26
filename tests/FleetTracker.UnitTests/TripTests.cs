@@ -124,6 +124,17 @@ public class TripTests
     }
 
     [Fact]
+    public void Crawling_does_not_push_the_eta_hours_away()
+    {
+        var trip = NewTrip();
+
+        Drive(trip, 41.910, speed: 1);      // 10 km away
+
+        var eta = Assert.Single(trip.NewEvents.OfType<EtaChanged>());
+        Assert.Equal(30.0, (eta.NewEta - Now).TotalMinutes, precision: 1);     // at 20 km/h
+    }
+
+    [Fact]
     public void Standing_still_leaves_the_eta_alone()
     {
         var trip = NewTrip();

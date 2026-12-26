@@ -1,9 +1,9 @@
 using System.Net.Http.Json;
-using System.Text.RegularExpressions;
 using Dapper;
 using FleetTracker.Application.Abstractions;
 using FleetTracker.Application.ReadModels;
 using FleetTracker.Domain.Aggregates;
+using FleetTracker.Infrastructure;
 using FleetTracker.Infrastructure.ReadModels;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -30,30 +30,22 @@ public class FleetApi : WebApplicationFactory<Program>, IAsyncLifetime
     protected override void ConfigureWebHost(IWebHostBuilder builder)
         => builder.UseSetting("ConnectionStrings:FleetDb", ConnectionString);
 
-    async Task IAsyncLifetime.InitializeAsync()
+    Task IAsyncLifetime.InitializeAsync()
     {
-        await using (var server = new SqlConnection(SqlServer))
-            await server.ExecuteAsync($"CREATE DATABASE {_database}");
-
-        await using var database = new SqlConnection(ConnectionString);
-        var script = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "schema.sql"));
-        foreach (var batch in Regex.Split(script, @"^GO\s*$", RegexOptions.Multiline).Where(b => b.Trim() != ""))
-            await database.ExecuteAsync(batch);
+        // Starts the API, which creates its database
+        var configured = Services.GetRequiredService<IConfiguration>().GetConnectionString("FleetDb");
 
         // Never let a test run write to a real database
-        var configured = Services.GetRequiredService<IConfiguration>().GetConnectionString("FleetDb");
         if (configured != ConnectionString)
             throw new InvalidOperationException("The API is not using the test database.");
+        return Task.CompletedTask;
     }
 
     async Task IAsyncLifetime.DisposeAsync()
     {
         await DisposeAsync();
         SqlConnection.ClearAllPools();
-
-        await using var server = new SqlConnection(SqlServer);
-        await server.ExecuteAsync(
-            $"ALTER DATABASE {_database} SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE {_database}");
+        await DatabaseSetup.DropAsync(ConnectionString);
     }
 
     // ---- What most tests need ------------------------------------------------
