@@ -3,171 +3,128 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:MAUI.ViewModels"
              xmlns:models="clr-namespace:MAUI.Models"
+             xmlns:controls="clr-namespace:MAUI.Controls"
              x:Class="MAUI.Views.TripReplayPage"
              x:DataType="vm:TripReplayViewModel"
              Title="Trip Replay">
 
-    <Grid RowDefinitions="*, Auto, Auto">
+    <controls:MapSplit>
 
-        <!-- Row 0: Map -->
-        <WebView x:Name="ReplayMapWebView"
-                 Grid.Row="0"
-                 Source="replay-map.html"/>
+        <controls:MapView x:Name="ReplayMap"/>
 
-        <ActivityIndicator Grid.Row="0"
-                           IsRunning="{Binding IsLoading}"
-                           IsVisible="{Binding IsLoading}"
-                           HorizontalOptions="Center"
-                           VerticalOptions="Center"/>
+        <Grid RowDefinitions="Auto,*,Auto"
+              RowSpacing="12"
+              Padding="20,16"
+              BackgroundColor="{AppThemeBinding Light={StaticResource Panel}, Dark={StaticResource PanelNight}}">
 
-        <!-- Row 1: Event log -->
-        <Border Grid.Row="1"
-                Style="{StaticResource CardStyle}"
-                Margin="0,12,0,0"
-                Padding="14,10">
-            <VerticalStackLayout Spacing="4">
-
-                <!-- Current event summary -->
-                <Grid ColumnDefinitions="Auto, *">
-                    <Label Grid.Column="0"
-                           Text="NOW  "
-                           FontSize="10"
-                           FontAttributes="Bold"
-                           TextColor="{StaticResource Primary}"
-                           VerticalOptions="Center"/>
-                    <Label Grid.Column="1"
-                           Text="{Binding CurrentEventDescription}"
-                           Style="{StaticResource CardTitleLabelStyle}"
-                           FontSize="14"
-                           VerticalOptions="Center"/>
-                </Grid>
-
-                <!-- Scrollable event log — significant events only -->
-                <CollectionView x:Name="EventLogView"
-                                ItemsSource="{Binding EventLog}"
-                                HeightRequest="90">
-                    <CollectionView.ItemsLayout>
-                        <LinearItemsLayout Orientation="Vertical" ItemSpacing="1"/>
-                    </CollectionView.ItemsLayout>
-                    <CollectionView.ItemTemplate>
-                        <DataTemplate x:DataType="models:ReplayEventLogItem">
-                            <Border Padding="6,3"
-                                    StrokeThickness="0"
-                                    StrokeShape="RoundRectangle 4">
-                                <Border.Triggers>
-                                    <DataTrigger TargetType="Border"
-                                                 Binding="{Binding IsCurrent}"
-                                                 Value="True">
-                                        <Setter Property="BackgroundColor" Value="{StaticResource PrimaryLight}"/>
-                                    </DataTrigger>
-                                </Border.Triggers>
-                                <Grid ColumnDefinitions="70, *">
-                                    <Label Grid.Column="0"
-                                           Text="{Binding Time}"
-                                           Style="{StaticResource MetaLabelStyle}"
-                                           VerticalOptions="Center"/>
-                                    <Label Grid.Column="1"
-                                           Text="{Binding Description}"
-                                           FontSize="12"
-                                           VerticalOptions="Center">
-                                        <Label.Triggers>
-                                            <DataTrigger TargetType="Label"
-                                                         Binding="{Binding IsCurrent}"
-                                                         Value="True">
-                                                <Setter Property="FontAttributes" Value="Bold"/>
-                                                <Setter Property="TextColor" Value="{StaticResource PrimaryDark}"/>
-                                            </DataTrigger>
-                                        </Label.Triggers>
-                                    </Label>
-                                </Grid>
-                            </Border>
-                        </DataTemplate>
-                    </CollectionView.ItemTemplate>
-                </CollectionView>
-
+            <!-- Vehicle, and what happens now -->
+            <VerticalStackLayout Spacing="12">
+                <VerticalStackLayout Spacing="6">
+                    <controls:PlateView Text="{Binding ReplayData.VehicleName}" FontSize="19"/>
+                    <Label Text="{Binding ReplayData.DriverName}" Style="{StaticResource Meta}"/>
+                </VerticalStackLayout>
+                <VerticalStackLayout>
+                    <Label Text="{Binding CurrentTime}" FontFamily="OverpassBold" FontSize="26"/>
+                    <Label Text="{Binding CurrentEventDescription}" Style="{StaticResource Name}"/>
+                </VerticalStackLayout>
+                <BoxView Style="{StaticResource Separator}"/>
             </VerticalStackLayout>
-        </Border>
 
-        <!-- Row 2: Video controls -->
-        <Border Grid.Row="2"
-                Style="{StaticResource CardStyle}"
-                Margin="0,12,0,0"
-                Padding="16,12">
-            <VerticalStackLayout Spacing="8">
+            <!-- Event log: everything but the location updates -->
+            <CollectionView x:Name="EventLogView" Grid.Row="1" ItemsSource="{Binding EventLog}">
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="models:ReplayEventLogItem">
+                        <Border StrokeShape="RoundRectangle 6" Padding="8,6">
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding IsCurrent}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Next}, Dark={StaticResource NextNight}}"/>
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <Grid ColumnDefinitions="16,62,*" ColumnSpacing="8">
+                                <!-- The marks of the map: a square for a stop, a diamond for an alert -->
+                                <BoxView WidthRequest="11" HeightRequest="11" CornerRadius="6"
+                                         HorizontalOptions="Center" VerticalOptions="Center"
+                                         Color="{AppThemeBinding Light={StaticResource Go}, Dark={StaticResource GoNight}}">
+                                    <BoxView.Triggers>
+                                        <DataTrigger TargetType="BoxView" Binding="{Binding EventType}" Value="StopCompleted">
+                                            <Setter Property="CornerRadius" Value="2"/>
+                                        </DataTrigger>
+                                        <DataTrigger TargetType="BoxView" Binding="{Binding EventType}" Value="HarshBrakeReported">
+                                            <Setter Property="CornerRadius" Value="0"/>
+                                            <Setter Property="Rotation" Value="45"/>
+                                            <Setter Property="Color" Value="{AppThemeBinding Light={StaticResource Alert}, Dark={StaticResource AlertNight}}"/>
+                                        </DataTrigger>
+                                    </BoxView.Triggers>
+                                </BoxView>
+                                <Label Grid.Column="1" Text="{Binding Time}" Style="{StaticResource Meta}" Padding="0,2,0,0">
+                                    <Label.Triggers>
+                                        <DataTrigger TargetType="Label" Binding="{Binding IsCurrent}" Value="True">
+                                            <Setter Property="TextColor" Value="{StaticResource OnNext}"/>
+                                        </DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
+                                <Label Grid.Column="2" Text="{Binding Description}" FontSize="13" Padding="0,2,0,0">
+                                    <Label.Triggers>
+                                        <DataTrigger TargetType="Label" Binding="{Binding IsCurrent}" Value="True">
+                                            <Setter Property="TextColor" Value="{StaticResource OnNext}"/>
+                                            <Setter Property="FontFamily" Value="OverpassSemiBold"/>
+                                        </DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
 
-                <!-- Trip info + speed picker -->
-                <Grid ColumnDefinitions="*, Auto">
-                    <VerticalStackLayout Grid.Column="0" Spacing="1">
-                        <Label Text="{Binding ReplayData.VehicleName}"
-                               Style="{StaticResource CardTitleLabelStyle}"
-                               FontSize="15"/>
-                        <Label Text="{Binding ReplayData.DriverName}"
-                               Style="{StaticResource MetaLabelStyle}"/>
-                    </VerticalStackLayout>
-                    <VerticalStackLayout Grid.Column="1" Spacing="2" HorizontalOptions="End">
-                        <Label Text="Speed"
-                               Style="{StaticResource MetaLabelStyle}"
-                               FontSize="10"
-                               HorizontalOptions="Center"/>
-                        <Picker ItemsSource="{Binding SpeedLabels}"
-                                SelectedItem="{Binding SelectedSpeedLabel}"
-                                WidthRequest="72"
-                                HeightRequest="36"
-                                FontSize="13"
-                                HorizontalOptions="End"/>
-                    </VerticalStackLayout>
-                </Grid>
-
-                <!-- Progress slider — no binding; driven from code-behind -->
+            <!-- Controls -->
+            <VerticalStackLayout Grid.Row="2" Spacing="6">
+                <!-- No binding on the slider: the code behind moves it, except while someone drags it -->
                 <Slider x:Name="ReplaySlider"
                         Minimum="0"
                         Maximum="1"
                         DragStarted="OnSliderDragStarted"
                         DragCompleted="OnSliderDragCompleted"
-                        ValueChanged="OnSliderValueChanged"
-                        Margin="0,-4,0,-4"/>
+                        ValueChanged="OnSliderValueChanged"/>
 
-                <!-- Controls row: current time | ⏮  ▶/⏸ | total duration -->
-                <Grid ColumnDefinitions="70, *, Auto, Auto, *, 60" Margin="0,0,0,2">
-
-                    <Label Grid.Column="0"
-                           Text="{Binding CurrentTime}"
-                           Style="{StaticResource MetaLabelStyle}"
-                           VerticalOptions="Center"/>
-
-                    <Button Grid.Column="2"
-                            Text="⏮"
-                            Command="{Binding RewindCommand}"
-                            FontSize="18"
-                            WidthRequest="48"
-                            HeightRequest="48"
-                            BackgroundColor="Transparent"
-                            TextColor="{AppThemeBinding Light=Black, Dark=White}"
-                            BorderWidth="0"
-                            Padding="0"/>
-
-                    <Button Grid.Column="3"
-                            Text="{Binding PlayPauseIcon}"
-                            Command="{Binding PlayPauseCommand}"
-                            FontSize="22"
-                            WidthRequest="56"
-                            HeightRequest="56"
-                            Style="{StaticResource PrimaryButtonStyle}"
-                            BackgroundColor="{StaticResource Primary}"
-                            TextColor="{StaticResource White}"
-                            CornerRadius="28"
-                            Padding="0"/>
-
-                    <Label Grid.Column="5"
-                           Text="{Binding TotalTime}"
-                           Style="{StaticResource MetaLabelStyle}"
-                           HorizontalOptions="End"
-                           VerticalOptions="Center"/>
-
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
+                    <Button Command="{Binding PlayPauseCommand}"
+                            SemanticProperties.Description="Play or pause"
+                            ImageSource="play.png"
+                            WidthRequest="56" HeightRequest="48" Padding="0" CornerRadius="24"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource Next}, Dark={StaticResource NextNight}}">
+                        <Button.Triggers>
+                            <DataTrigger TargetType="Button" Binding="{Binding IsPlaying}" Value="True">
+                                <Setter Property="ImageSource" Value="pause.png"/>
+                            </DataTrigger>
+                        </Button.Triggers>
+                    </Button>
+                    <ImageButton Grid.Column="1"
+                                 Source="restart.png"
+                                 Command="{Binding RewindCommand}"
+                                 SemanticProperties.Description="Back to the start"
+                                 WidthRequest="48" HeightRequest="48" Padding="12"/>
+                    <Label Grid.Column="3" Text="{Binding TotalTime, StringFormat='{0} in total'}" Style="{StaticResource Meta}" VerticalOptions="Center"/>
                 </Grid>
 
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="0,4,0,0">
+                    <Label Text="Speed" Style="{StaticResource Meta}" VerticalOptions="Center"/>
+                    <HorizontalStackLayout Grid.Column="1"
+                                           HorizontalOptions="End"
+                                           BindableLayout.ItemsSource="{Binding SpeedLabels}"
+                                           RadioButtonGroup.GroupName="Speed"
+                                           RadioButtonGroup.SelectedValue="{Binding SelectedSpeedLabel}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <RadioButton Content="{Binding .}" Value="{Binding .}" Style="{StaticResource Segment}"/>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </HorizontalStackLayout>
+                </Grid>
             </VerticalStackLayout>
-        </Border>
 
-    </Grid>
+            <Label Grid.Row="1" Text="{Binding Message}" Style="{StaticResource Message}"/>
+            <ActivityIndicator Grid.Row="1" IsRunning="{Binding IsLoading}" IsVisible="{Binding IsLoading}"/>
+        </Grid>
+    </controls:MapSplit>
 </ContentPage>

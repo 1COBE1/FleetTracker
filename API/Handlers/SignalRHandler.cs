@@ -63,7 +63,7 @@ public class SignalRHandler : INotificationHandler<EventPersisted>
     // The read model is already up to date: it is saved together with the event
     private async Task SendTripAsync(Guid tripId, CancellationToken ct)
     {
-        if (await _queries.GetTripAsync(tripId) is { } trip)
+        if (await _queries.GetTimelineAsync(tripId) is { } trip)
             await SendAsync("TripStatusChanged", trip, ct);
     }
 

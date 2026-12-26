@@ -78,7 +78,8 @@ public class SimulatorService
                 {
                     Latitude = waypoint.Latitude,
                     Longitude = waypoint.Longitude,
-                    Speed = speed
+                    Speed = speed,
+                    Heading = heading
                 });
 
                 _state.CurrentWaypointIndex++;

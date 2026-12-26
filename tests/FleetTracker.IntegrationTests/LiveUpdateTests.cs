@@ -42,6 +42,7 @@ public class LiveUpdateTests(FleetApi api)
 
         Assert.Equal(expected, received.Select(m => m.Method));
         Assert.All(received, m => Assert.Equal(tripId, m.Payload.GetProperty("tripId").GetGuid()));
+        Assert.Equal(2, received.First().Payload.GetProperty("stops").GetArrayLength());
         Assert.Equal("Completed", received.Last().Payload.GetProperty("status").GetString());
     }
 }

@@ -3,112 +3,45 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:MAUI.ViewModels"
              xmlns:models="clr-namespace:MAUI.Models"
+             xmlns:controls="clr-namespace:MAUI.Controls"
              x:Class="MAUI.Views.TripListPage"
              x:DataType="vm:TripListViewModel"
              Title="Active Trips">
 
-    <Grid RowDefinitions="*, Auto">
+    <Grid Padding="8,8,8,0">
 
-        <CollectionView Grid.Row="0"
-                        ItemsSource="{Binding ActiveTrips}"
-                        SelectionMode="Single"
-                        SelectionChanged="OnTripSelected">
-            <CollectionView.ItemTemplate>
+        <controls:CardGrid ItemsSource="{Binding ActiveTrips}"
+                           SelectionMode="Single"
+                           SelectionChanged="OnTripSelected">
+            <controls:CardGrid.ItemTemplate>
                 <DataTemplate x:DataType="models:TripModel">
-                    <Border Style="{StaticResource CardStyle}" Margin="0,8">
-                        <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="8">
+                    <Border Style="{StaticResource Card}">
+                        <Grid RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="12" ColumnDefinitions="*,Auto">
 
-                            <!-- Header -->
-                            <VerticalStackLayout Grid.Row="0" Grid.Column="0" Spacing="2">
-                                <Label Text="{Binding VehicleName}"
-                                       Style="{StaticResource CardTitleLabelStyle}"/>
-                                <Label Text="{Binding DriverName}"
-                                       Style="{StaticResource MetaLabelStyle}"/>
+                            <VerticalStackLayout Spacing="6">
+                                <controls:PlateView Text="{Binding VehicleName}"/>
+                                <Label Text="{Binding DriverName}" Style="{StaticResource Meta}"/>
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="6">
+                                <Label Text="{Binding StatusText}" Style="{StaticResource Name}" HorizontalOptions="End"/>
+                                <Label Text="{Binding StartedAt, StringFormat='since {0:HH:mm}'}" Style="{StaticResource Meta}" HorizontalOptions="End"/>
                             </VerticalStackLayout>
 
-                            <Border Grid.Row="0" Grid.Column="1"
-                                    Style="{StaticResource StatusPillStyle}"
-                                    HorizontalOptions="End">
-                                <Border.Triggers>
-                                    <DataTrigger TargetType="Border" Binding="{Binding Status}" Value="InProgress">
-                                        <Setter Property="BackgroundColor" Value="{StaticResource InfoBackground}"/>
-                                    </DataTrigger>
-                                    <DataTrigger TargetType="Border" Binding="{Binding Status}" Value="Completed">
-                                        <Setter Property="BackgroundColor" Value="{StaticResource SuccessBackground}"/>
-                                    </DataTrigger>
-                                    <DataTrigger TargetType="Border" Binding="{Binding Status}" Value="Cancelled">
-                                        <Setter Property="BackgroundColor" Value="{StaticResource ErrorBackground}"/>
-                                    </DataTrigger>
-                                </Border.Triggers>
-                                <Label Text="{Binding Status}"
-                                       Style="{StaticResource StatusPillLabelStyle}">
-                                    <Label.Triggers>
-                                        <DataTrigger TargetType="Label" Binding="{Binding Status}" Value="InProgress">
-                                            <Setter Property="TextColor" Value="{StaticResource Info}"/>
-                                        </DataTrigger>
-                                        <DataTrigger TargetType="Label" Binding="{Binding Status}" Value="Completed">
-                                            <Setter Property="TextColor" Value="{StaticResource Success}"/>
-                                        </DataTrigger>
-                                        <DataTrigger TargetType="Label" Binding="{Binding Status}" Value="Cancelled">
-                                            <Setter Property="TextColor" Value="{StaticResource Error}"/>
-                                        </DataTrigger>
-                                    </Label.Triggers>
-                                </Label>
-                            </Border>
+                            <controls:StopsTrack Grid.Row="1" Grid.ColumnSpan="2" Total="{Binding StopsTotal}" Done="{Binding StopsCompleted}"/>
+                            <Label Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding NextStopText}" Style="{StaticResource Meta}" Margin="0,-6,0,0"/>
 
-                            <!-- Metrics -->
-                            <Grid Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
-                                  ColumnDefinitions="*,*,*"
-                                  ColumnSpacing="12">
-
-                                <VerticalStackLayout Grid.Column="0" Spacing="2">
-                                    <Label Text="Speed" Style="{StaticResource MetaLabelStyle}"/>
-                                    <Label Text="{Binding CurrentSpeed, StringFormat='{0:F0} km/h'}"
-                                           FontAttributes="Bold"/>
-                                </VerticalStackLayout>
-
-                                <VerticalStackLayout Grid.Column="1" Spacing="2">
-                                    <Label Text="Distance" Style="{StaticResource MetaLabelStyle}"/>
-                                    <Label Text="{Binding DistanceTraveled, StringFormat='{0:F1} km'}"
-                                           FontAttributes="Bold"/>
-                                </VerticalStackLayout>
-
-                                <VerticalStackLayout Grid.Column="2" Spacing="2" HorizontalOptions="End">
-                                    <Label Text="Alerts" Style="{StaticResource MetaLabelStyle}" HorizontalOptions="End"/>
-                                    <Label Text="{Binding AlertsCount, StringFormat='{0}'}"
-                                           FontAttributes="Bold"
-                                           HorizontalOptions="End">
-                                        <Label.Triggers>
-                                            <DataTrigger TargetType="Label" Binding="{Binding AlertsCount}" Value="0">
-                                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Gray700}, Dark={StaticResource Gray200}}"/>
-                                            </DataTrigger>
-                                        </Label.Triggers>
-                                    </Label>
-                                </VerticalStackLayout>
-                            </Grid>
-
-                            <!-- Footer meta -->
-                            <Grid Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2"
-                                  ColumnDefinitions="*,Auto"
-                                  Margin="0,2,0,0">
-                                <Label Grid.Column="0"
-                                       Text="{Binding StartedAt, StringFormat='Started {0:MMM dd · HH:mm}'}"
-                                       Style="{StaticResource MetaLabelStyle}"/>
-                                <Label Grid.Column="1"
-                                       Text="{Binding StopsCompleted, StringFormat='{0} stops'}"
-                                       Style="{StaticResource MetaLabelStyle}"
-                                       HorizontalOptions="End"/>
+                            <Grid Grid.Row="3" Grid.ColumnSpan="2" ColumnDefinitions="*,*,Auto" ColumnSpacing="12">
+                                <controls:Figure Caption="Speed" Value="{Binding CurrentSpeed, StringFormat='{0:F0}'}" Unit="km/h"/>
+                                <controls:Figure Grid.Column="1" Caption="Driven" Value="{Binding DistanceTraveled, StringFormat='{0:F1}'}" Unit="km"/>
+                                <controls:Figure Grid.Column="2" Caption="Alerts" Value="{Binding AlertsCount, StringFormat='{0}'}"/>
                             </Grid>
                         </Grid>
                     </Border>
                 </DataTemplate>
-            </CollectionView.ItemTemplate>
-        </CollectionView>
+            </controls:CardGrid.ItemTemplate>
+        </controls:CardGrid>
 
-        <ActivityIndicator Grid.Row="0"
-                           IsRunning="{Binding IsLoading}"
-                           IsVisible="{Binding IsLoading}"
-                           HorizontalOptions="Center"
-                           VerticalOptions="Center"/>
+        <Label Text="{Binding Message}" Style="{StaticResource Message}"/>
+        <ActivityIndicator IsRunning="{Binding IsLoading}" IsVisible="{Binding IsLoading}"/>
     </Grid>
 </ContentPage>

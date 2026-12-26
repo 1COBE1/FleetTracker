@@ -1,19 +1,17 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MAUI.Models;
 using MAUI.Services;
-using System.Collections.ObjectModel;
 
 namespace MAUI.ViewModels;
 
-public partial class TripReplayViewModel : ObservableObject
+public partial class TripReplayViewModel(TripService tripService) : PageViewModel
 {
-    private readonly TripService _tripService;
+    private List<TripReplayEventModel> _events = [];
 
-    private List<TripReplayEventModel> _events = new();
-
-    // Log entries for significant events only (no LocationUpdated spam)
-    private List<ReplayEventLogItem> _significantLog = new();
+    // Everything but the location updates, which would flood the log
+    private List<ReplayEventLogItem> _log = [];
     private ReplayEventLogItem? _currentLogItem;
 
     private int _currentIndex = -1;
@@ -21,106 +19,107 @@ public partial class TripReplayViewModel : ObservableObject
     private double _speedMultiplier = 1.0;
     private TimeSpan _totalDuration = TimeSpan.Zero;
 
-    [ObservableProperty]
-    private TripReplayModel? replayData;
+    // What has happened up to the current event
+    private List<TripStopModel> _stops = [];
+    private readonly List<SafetyAlertModel> _alerts = [];
 
     [ObservableProperty]
-    private bool isLoading;
+    public partial TripReplayModel? ReplayData { get; set; }
 
     [ObservableProperty]
-    private bool isPlaying;
+    public partial bool IsPlaying { get; set; }
 
     [ObservableProperty]
-    private double progress;
+    public partial double Progress { get; set; }
 
-    // Wall-clock time of the current event (e.g. "14:32:15")
+    /// <summary>Wall-clock time of the current event, like "14:32:15".</summary>
     [ObservableProperty]
-    private string currentTime = "--:--:--";
+    public partial string CurrentTime { get; set; } = "--:--:--";
 
-    // Total trip duration (e.g. "26:27")
+    /// <summary>Duration of the whole trip, like "26:27".</summary>
     [ObservableProperty]
-    private string totalTime = "0:00";
-
-    [ObservableProperty]
-    private string selectedSpeedLabel = "1×";
+    public partial string TotalTime { get; set; } = "0:00";
 
     [ObservableProperty]
-    private string playPauseIcon = "▶";
+    public partial string SelectedSpeedLabel { get; set; } = "1×";
 
-    // One-liner summary of the current event shown below the map
+    /// <summary>The current event in one line.</summary>
     [ObservableProperty]
-    private string currentEventDescription = string.Empty;
+    public partial string CurrentEventDescription { get; set; } = ReadyText;
 
     [ObservableProperty]
-    private ObservableCollection<ReplayEventLogItem> eventLog = new();
+    public partial ObservableCollection<ReplayEventLogItem> EventLog { get; set; } = [];
 
-    public List<string> SpeedLabels { get; } = new() { "1×", "2×", "5×", "10×", "20×" };
+    public List<string> SpeedLabels { get; } = ["1×", "2×", "5×", "10×", "20×"];
 
-    // Events consumed by the page to drive the map
-    public event Action<double, double>? OnVehicleUpdated;
-    public event Action<Guid, string>? OnStopStatusChanged;
-    public event Action<IEnumerable<TripReplayStopModel>>? OnStopsLoaded;
-    public event Action<List<(double Lat, double Lng)>>? OnSeekRoute;
+    private const string ReadyText = "Ready to play";
 
-    // Fired when the active log item changes — page scrolls the CollectionView
+    // For the map
+    public event Action<MapTrip, List<MapPosition>, bool>? OnShowMoment;    // the bool: fit the whole trip in the view
+    public event Action<Guid, MapPosition>? OnVehicleMoved;
+    public event Action<MapTrip>? OnTripUpdated;
+
+    /// <summary>The page scrolls its log to this row.</summary>
     public event Action<ReplayEventLogItem>? OnLogScrollRequested;
 
-    public TripReplayViewModel(TripService tripService)
+    public Task LoadTripAsync(Guid tripId) => LoadAsync(async () =>
     {
-        _tripService = tripService;
+        ReplayData = await tripService.GetTripReplayAsync(tripId);
+        if (ReplayData is null) return;
+
+        _events = ReplayData.Events;
+        _stops = ReplayData.PlannedStops;
+        _totalDuration = _events.Count > 1 ? _events[^1].Timestamp - _events[0].Timestamp : TimeSpan.Zero;
+        TotalTime = FormatDuration(_totalDuration);
+
+        _log = _events
+            .Select((e, i) => (Event: e, Index: i))
+            .Where(x => x.Event.EventType is not "LocationUpdated")
+            .Select(x => new ReplayEventLogItem
+            {
+                Time = FormatTime(x.Event),
+                Description = Describe(x.Event),
+                EventType = x.Event.EventType,
+                EventIndex = x.Index
+            })
+            .ToList();
+        EventLog = new(_log);
+
+        GoToStart();
+        ShowMoment(fit: true);
+    });
+
+    /// <summary>For the page: its map may have been ready later than the trip.</summary>
+    public void ShowMoment(bool fit)
+    {
+        if (ReplayData is null) return;
+
+        var past = _events.Take(_currentIndex + 1).ToList();
+        var reached = past.Where(e => e.EventType == "StopCompleted").Select(e => e.StopId).ToHashSet();
+        foreach (var stop in _stops) stop.Status = reached.Contains(stop.StopId) ? "Completed" : "Pending";
+
+        _alerts.Clear();
+        foreach (var e in past) AddAlert(e);
+
+        // Before the start the vehicle is already where it leaves from
+        var route = past.Select(e => e.ToPosition()).OfType<MapPosition>().ToList();
+        if (route.Count == 0 && _events.Select(e => e.ToPosition()).OfType<MapPosition>().FirstOrDefault() is { } first)
+            route.Add(first with { Speed = 0 });
+
+        OnShowMoment?.Invoke(ForMap(), route, fit);
     }
 
-    public async Task LoadAsync(Guid tripId)
+    private MapTrip ForMap()
     {
-        IsLoading = true;
-        try
-        {
-            ReplayData = await _tripService.GetTripReplayAsync(tripId);
-            if (ReplayData is null) return;
+        TripStopModel.MarkNext(_stops);
+        return new(ReplayData!.TripId, ReplayData.VehicleName, IsOver: false, _stops, _alerts);
+    }
 
-            _events = ReplayData.Events;
-            _currentIndex = -1;
-            IsPlaying = false;
-            PlayPauseIcon = "▶";
-            Progress = 0;
-            CurrentEventDescription = string.Empty;
-            _currentLogItem = null;
-
-            if (_events.Count > 1)
-            {
-                _totalDuration = _events.Last().Timestamp - _events.First().Timestamp;
-                TotalTime = FormatDuration(_totalDuration);
-                CurrentTime = _events[0].Timestamp.ToLocalTime().ToString("HH:mm:ss");
-            }
-            else
-            {
-                _totalDuration = TimeSpan.Zero;
-                TotalTime = "0:00";
-                CurrentTime = "--:--:--";
-            }
-
-            // Build the event log from significant events only
-            _significantLog = _events
-                .Select((e, i) => new { e, i })
-                .Where(x => x.e.EventType is not "LocationUpdated")
-                .Select(x => new ReplayEventLogItem
-                {
-                    Time = x.e.Timestamp.ToLocalTime().ToString("HH:mm:ss"),
-                    Description = FormatEventDescription(x.e),
-                    EventType = x.e.EventType,
-                    EventIndex = x.i
-                })
-                .ToList();
-
-            EventLog = new ObservableCollection<ReplayEventLogItem>(_significantLog);
-
-            if (ReplayData.PlannedStops.Count > 0)
-                OnStopsLoaded?.Invoke(ReplayData.PlannedStops);
-        }
-        finally
-        {
-            IsLoading = false;
-        }
+    private bool AddAlert(TripReplayEventModel e)
+    {
+        if (e.EventType != "HarshBrakeReported" || e.Latitude is not { } latitude || e.Longitude is not { } longitude) return false;
+        _alerts.Add(new SafetyAlertModel { Latitude = latitude, Longitude = longitude });
+        return true;
     }
 
     // AllowConcurrentExecutions = true is required so the command stays
@@ -136,30 +135,26 @@ public partial class TripReplayViewModel : ObservableObject
     }
 
     [RelayCommand]
-    public async Task RewindAsync()
+    public void Rewind()
     {
-        _cts?.Cancel();
-        IsPlaying = false;
-        PlayPauseIcon = "▶";
+        Pause();
+        GoToStart();
+        ShowMoment(fit: false);
+    }
+
+    private void GoToStart()
+    {
         _currentIndex = -1;
         Progress = 0;
-        CurrentEventDescription = string.Empty;
-
-        if (_events.Count > 0)
-            CurrentTime = _events[0].Timestamp.ToLocalTime().ToString("HH:mm:ss");
-
-        ClearLogHighlight();
-
-        OnSeekRoute?.Invoke(new List<(double, double)>());
-        if (ReplayData is not null)
-            OnStopsLoaded?.Invoke(ReplayData.PlannedStops);
+        CurrentEventDescription = ReadyText;
+        CurrentTime = _events.Count > 0 ? FormatTime(_events[0]) : "--:--:--";
+        ActivateLogItem(null);
     }
 
     public void Pause()
     {
         _cts?.Cancel();
         IsPlaying = false;
-        PlayPauseIcon = "▶";
     }
 
     public async Task PlayAsync()
@@ -170,18 +165,12 @@ public partial class TripReplayViewModel : ObservableObject
         if (IsPlaying) return;
 
         IsPlaying = true;
-        PlayPauseIcon = "⏸";
 
         // Restart from beginning if playback has already reached the end
         if (_currentIndex >= _events.Count - 1)
         {
-            _currentIndex = -1;
-            Progress = 0;
-            CurrentTime = _events[0].Timestamp.ToLocalTime().ToString("HH:mm:ss");
-            ClearLogHighlight();
-            OnSeekRoute?.Invoke(new List<(double, double)>());
-            if (ReplayData is not null)
-                OnStopsLoaded?.Invoke(ReplayData.PlannedStops);
+            GoToStart();
+            ShowMoment(fit: false);
             await Task.Delay(150);
         }
 
@@ -193,34 +182,21 @@ public partial class TripReplayViewModel : ObservableObject
             while (_currentIndex < _events.Count - 1 && !token.IsCancellationRequested)
             {
                 _currentIndex++;
-                var currentEvent = _events[_currentIndex];
+                var index = _currentIndex;
+                var currentEvent = _events[index];
 
-                // Check before touching the map — a seek may have just cancelled us
-                if (token.IsCancellationRequested) break;
-
-                ApplyEventToMap(currentEvent, _currentIndex, token);
-
-                var elapsed = currentEvent.Timestamp - _events[0].Timestamp;
-
-                // Guard inside the lambda: this closure is queued on the main thread and
-                // may execute AFTER a seek has already written correct values, so skip it
-                // if the token has been cancelled.
+                // Check inside the lambda: it is queued on the main thread and may run after a seek
+                // has already shown another moment.
                 await MainThread.InvokeOnMainThreadAsync(() =>
                 {
                     if (token.IsCancellationRequested) return;
-                    Progress = _totalDuration.TotalMilliseconds > 0
-                        ? Math.Clamp(elapsed.TotalMilliseconds / _totalDuration.TotalMilliseconds, 0, 1)
-                        : 0;
-                    CurrentTime = currentEvent.Timestamp.ToLocalTime().ToString("HH:mm:ss");
-                    CurrentEventDescription = FormatCurrentEventDescription(currentEvent);
+                    Apply(currentEvent, index);
                 });
 
                 if (_currentIndex < _events.Count - 1 && !token.IsCancellationRequested)
                 {
                     var next = _events[_currentIndex + 1];
-                    var realDelayMs = (next.Timestamp - currentEvent.Timestamp).TotalMilliseconds;
-                    var delayMs = (int)Math.Clamp(realDelayMs / _speedMultiplier, 50, 3000);
-                    await Task.Delay(delayMs, token);
+                    await Task.Delay((int)PlayTime(next.Timestamp - currentEvent.Timestamp).TotalMilliseconds, token);
                 }
             }
 
@@ -229,7 +205,6 @@ public partial class TripReplayViewModel : ObservableObject
                 await MainThread.InvokeOnMainThreadAsync(() =>
                 {
                     IsPlaying = false;
-                    PlayPauseIcon = "▶";
                     Progress = 1.0;
                 });
             }
@@ -240,155 +215,87 @@ public partial class TripReplayViewModel : ObservableObject
         }
     }
 
-    public async Task SeekToAsync(double targetProgress)
+    private TimeSpan PlayTime(TimeSpan realTime)
+        => TimeSpan.FromMilliseconds(Math.Clamp(realTime.TotalMilliseconds / _speedMultiplier, 50, 3000));
+
+    private void Apply(TripReplayEventModel e, int index)
+    {
+        Progress = _totalDuration > TimeSpan.Zero ? Math.Clamp((e.Timestamp - _events[0].Timestamp) / _totalDuration, 0, 1) : 0;
+        CurrentTime = FormatTime(e);
+        CurrentEventDescription = DescribeNow(e);
+
+        // The pin glides for as long as the drive from the previous position took
+        var previous = _events.Take(index).LastOrDefault(p => p.EventType == "LocationUpdated");
+        var glide = previous is null ? TimeSpan.Zero : PlayTime(e.Timestamp - previous.Timestamp);
+        if (e.ToPosition(glide.TotalSeconds) is { } position)
+        {
+            OnVehicleMoved?.Invoke(ReplayData!.TripId, position);
+            return;
+        }
+
+        var stop = e.EventType == "StopCompleted" ? _stops.FirstOrDefault(s => s.StopId == e.StopId) : null;
+        stop?.Status = "Completed";
+        if (AddAlert(e) || stop is not null) OnTripUpdated?.Invoke(ForMap());
+
+        ActivateLogItem(_log.FirstOrDefault(item => item.EventIndex == index));
+    }
+
+    public void SeekTo(double targetProgress)
     {
         if (_events.Count == 0) return;
 
         _cts?.Cancel();
+        _currentIndex = Math.Clamp((int)Math.Round(targetProgress * (_events.Count - 1)), 0, _events.Count - 1);
+        ShowMoment(fit: false);
 
-        var targetIndex = (int)Math.Round(targetProgress * (_events.Count - 1));
-        targetIndex = Math.Clamp(targetIndex, 0, _events.Count - 1);
-        _currentIndex = targetIndex;
-
-        var targetEvent = _events[targetIndex];
-
-        // Collect all route points up to this frame
-        var routePoints = _events
-            .Take(targetIndex + 1)
-            .Where(e => e.EventType == "LocationUpdated" && e.Latitude.HasValue && e.Longitude.HasValue)
-            .Select(e => (e.Latitude!.Value, e.Longitude!.Value))
-            .ToList();
-
-        OnSeekRoute?.Invoke(routePoints);
-
-        // Re-add all stops as Pending then mark completed ones
-        if (ReplayData is not null)
-            OnStopsLoaded?.Invoke(ReplayData.PlannedStops);
-
-        foreach (var ev in _events.Take(targetIndex + 1))
-        {
-            if (ev.EventType == "StopCompleted" && ev.StopId.HasValue)
-                OnStopStatusChanged?.Invoke(ev.StopId.Value, "Completed");
-        }
-
-        var elapsed = targetEvent.Timestamp - _events[0].Timestamp;
+        var targetEvent = _events[_currentIndex];
         Progress = targetProgress;
-        CurrentTime = targetEvent.Timestamp.ToLocalTime().ToString("HH:mm:ss");
-        CurrentEventDescription = FormatCurrentEventDescription(targetEvent);
-
-        // Highlight the last significant event up to the seek point
-        var lastSignificant = _significantLog
-            .Where(x => x.EventIndex <= targetIndex)
-            .LastOrDefault();
-
-        if (lastSignificant is not null)
-            ActivateLogItem(lastSignificant);
-        else
-            ClearLogHighlight();
+        CurrentTime = FormatTime(targetEvent);
+        CurrentEventDescription = DescribeNow(targetEvent);
+        ActivateLogItem(_log.LastOrDefault(item => item.EventIndex <= _currentIndex));
     }
 
     partial void OnSelectedSpeedLabelChanged(string value)
+        => _speedMultiplier = int.TryParse(value?.TrimEnd('×'), out var speed) ? speed : 1;
+
+    private void ActivateLogItem(ReplayEventLogItem? item)
     {
-        _speedMultiplier = value switch
-        {
-            "2×" => 2.0,
-            "5×" => 5.0,
-            "10×" => 10.0,
-            "20×" => 20.0,
-            _ => 1.0
-        };
-    }
+        if (_currentLogItem == item) return;
 
-    private void ApplyEventToMap(TripReplayEventModel ev, int eventIndex, CancellationToken token)
-    {
-        MainThread.BeginInvokeOnMainThread(() =>
-        {
-            // Skip stale map updates that were queued before a seek cancelled this loop
-            if (token.IsCancellationRequested) return;
-
-            switch (ev.EventType)
-            {
-                case "LocationUpdated" when ev.Latitude.HasValue && ev.Longitude.HasValue:
-                    OnVehicleUpdated?.Invoke(ev.Latitude.Value, ev.Longitude.Value);
-                    break;
-                case "StopCompleted" when ev.StopId.HasValue:
-                    OnStopStatusChanged?.Invoke(ev.StopId.Value, "Completed");
-                    break;
-            }
-
-            // Highlight the matching log row for significant events
-            if (ev.EventType is not "LocationUpdated")
-            {
-                var logItem = _significantLog.FirstOrDefault(x => x.EventIndex == eventIndex);
-                if (logItem is not null)
-                    ActivateLogItem(logItem);
-            }
-        });
-    }
-
-    private void ActivateLogItem(ReplayEventLogItem item)
-    {
-        if (_currentLogItem is not null && _currentLogItem != item)
-            _currentLogItem.IsCurrent = false;
-
+        _currentLogItem?.IsCurrent = false;
         _currentLogItem = item;
-        item.IsCurrent = true;
+        if (item is null) return;
 
+        item.IsCurrent = true;
         OnLogScrollRequested?.Invoke(item);
     }
 
-    private void ClearLogHighlight()
+    /// <summary>What is happening, for the line above the log.</summary>
+    private static string DescribeNow(TripReplayEventModel e) => e.EventType switch
     {
-        if (_currentLogItem is not null)
-        {
-            _currentLogItem.IsCurrent = false;
-            _currentLogItem = null;
-        }
+        "LocationUpdated" when e.Speed is > 0 => $"{e.Speed:F0} km/h, heading {HeadingLabel(e.Heading)}",
+        "LocationUpdated" => "Standing still",
+        "StopCompleted" => $"Arrived at stop {e.SequenceNumber}, {e.StopName}",
+        _ => Describe(e)
+    };
+
+    private static string Describe(TripReplayEventModel e) => e.EventType switch
+    {
+        "StopCompleted" => $"Stop {e.SequenceNumber}, {e.StopName}",
+        "HarshBrakeReported" => $"Harsh braking, {e.DecelerationG:F1} g",
+        "TripStarted" => "Trip started",
+        "TripEnded" => "Trip ended",
+        _ => e.EventType
+    };
+
+    private static string HeadingLabel(double? heading)
+    {
+        string[] names = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
+        return names[(int)Math.Round((heading ?? 0) / 45) % 8];
     }
 
-    // One-liner shown below the map header during playback
-    private static string FormatCurrentEventDescription(TripReplayEventModel ev) =>
-        ev.EventType switch
-        {
-            "LocationUpdated" => ev.Speed.HasValue
-                ? $"{ev.Speed.Value:F0} km/h  ·  {HeadingLabel(ev.Heading)}"
-                : "Moving",
-            "StopCompleted" => $"Stop {ev.SequenceNumber}: {ev.StopName}  completed",
-            "HarshBrakeReported" => $"Harsh brake  {ev.DecelerationG:F1}g",
-            "TripStarted" => "Trip started",
-            "TripEnded" => "Trip ended",
-            _ => ev.EventType
-        };
+    private static string FormatTime(TripReplayEventModel e) => $"{e.Timestamp.ToLocalTime():HH:mm:ss}";
 
-    // Description stored in the event log
-    private static string FormatEventDescription(TripReplayEventModel ev) =>
-        ev.EventType switch
-        {
-            "StopCompleted" => $"Stop {ev.SequenceNumber}: {ev.StopName}",
-            "HarshBrakeReported" => $"Harsh brake  {ev.DecelerationG:F1}g",
-            "TripStarted" => "Trip started",
-            "TripEnded" => "Trip ended",
-            _ => ev.EventType
-        };
-
-    private static string HeadingLabel(double? heading) =>
-        heading switch
-        {
-            null => "",
-            < 22.5 or >= 337.5 => "N",
-            < 67.5 => "NE",
-            < 112.5 => "E",
-            < 157.5 => "SE",
-            < 202.5 => "S",
-            < 247.5 => "SW",
-            < 292.5 => "W",
-            _ => "NW"
-        };
-
-    private static string FormatDuration(TimeSpan ts)
-    {
-        if (ts.TotalHours >= 1)
-            return $"{(int)ts.TotalHours}:{ts.Minutes:D2}:{ts.Seconds:D2}";
-        return $"{ts.Minutes}:{ts.Seconds:D2}";
-    }
+    private static string FormatDuration(TimeSpan duration)
+        => duration.TotalHours >= 1 ? $"{(int)duration.TotalHours}:{duration:mm\\:ss}" : $"{duration.Minutes}:{duration:ss}";
 }

@@ -48,4 +48,8 @@
                       Route="simulator" />
     </FlyoutItem>
 
+    <MenuItem Text="Day or night colors"
+              IconImageSource="night.png"
+              Clicked="OnThemeClicked"/>
+
 </Shell>

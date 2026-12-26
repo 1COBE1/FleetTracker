@@ -29,7 +29,9 @@ It opens the dashboard with twelve vehicles on real roads, already an hour into 
 ## Features
 
 - **Live map** of every vehicle, updated over SignalR without polling
-- **Web dashboard** with today's totals, the progress of every trip and the event stream of the one you open
+- **Web dashboard** with every trip on a timeline: the stops it made, where it braked harshly, and when it reaches the next stop
+- **Route of the open trip** colored by speed, next to its event stream as it comes in
+- **One design for app and dashboard**, based on road signs, with the same map and pins, in day and night colors
 - **Trips with planned stops**: arrival is detected by distance, and the ETA to the next stop is recalculated on every update
 - **Safety alerts**: harsh braking shows up on the open trip straight away
 - **Trip replay** from the event stream, with play, pause, seek and 1× to 20× speed
@@ -72,14 +74,14 @@ Screens query the read models. Replay reads the trip's events directly.
 | `FleetTracker.Domain` | `Trip` and `Vehicle` aggregates, events, rules. No dependencies |
 | `Application` | Services that load, change and save aggregates; read model types; interfaces |
 | `Infrastructure` | SQL event store, read model projector, rebuild and queries |
-| `API` | Controllers, SignalR hub, error handling, demo mode, and the web dashboard in `wwwroot` (plain HTML, CSS and JavaScript, no build step) |
+| `API` | Controllers, SignalR hub, error handling, demo mode, and the web dashboard in `wwwroot` (HTML, CSS and JavaScript modules, no build step) |
 | `Simulator` | Vehicles that drive real routes and report to the API; also a load test |
-| `MAUI` | The app: MVVM view models, pages, Leaflet maps |
+| `MAUI` | The app: MVVM view models, pages, and the dashboard's map in a `HybridWebView` |
 | `tests` | Unit tests for the rules, integration tests for the API on a real SQL Server |
 | `database` | SQL schema, applied by the API when it starts in development |
 | `tools` | Script that fetched the simulator's routes |
 
-**Built with** .NET 10, ASP.NET Core, SignalR, MediatR, Dapper, SQL Server, .NET MAUI, CommunityToolkit.Mvvm, Leaflet with OpenStreetMap, and xUnit.
+**Built with** .NET 10, ASP.NET Core, SignalR, MediatR, Dapper, SQL Server, .NET MAUI, CommunityToolkit.Mvvm, MapLibre GL, and xUnit.
 
 ## Run it with your own data
 
@@ -140,10 +142,9 @@ It runs in one transaction, so if anything fails the current read models stay as
 
 - A trip is loaded from all of its events on every update. That took about 50 ms after 10,000 updates and 135 ms after 30,000 on a desktop PC; snapshots would keep it constant.
 - The API has no authentication.
-- An open trip page shows new distance only when a stop is completed.
 - The ETA is the straight-line distance at the current speed. In the demo, half of the estimates are within a minute of the real arrival and 90% within four.
 - The app is set up for Android, iOS and macOS too, but has only been tested on Windows.
 
 ## Credits
 
-Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. The simulator's routes were calculated with [OSRM](https://project-osrm.org).
+Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. The map tiles come from [OpenFreeMap](https://openfreemap.org) in the [OpenMapTiles](https://www.openmaptiles.org) schema, the typeface is [Overpass](https://overpassfont.org), and the icons are from [Tabler](https://tabler.io/icons). The simulator's routes were calculated with [OSRM](https://project-osrm.org).

@@ -47,6 +47,13 @@ public record TripStopView
     public DateTime? ActualArrival { get; init; }
 }
 
+/// <summary>A trip with everything that happened on it so far.</summary>
+public record TripTimeline : TripView
+{
+    public IReadOnlyList<TripStopView> Stops { get; init; } = [];
+    public IReadOnlyList<SafetyAlertView> Alerts { get; init; } = [];
+}
+
 /// <summary>Totals over all trips started since a moment, such as midnight.</summary>
 public record FleetSummary
 {

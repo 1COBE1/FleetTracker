@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Map</title>
+    <link rel="stylesheet" href="https://unpkg.com/@fontsource-variable/overpass@6.0.0/index.css" crossorigin="anonymous"
+          integrity="sha384-gzk4sltfH5QkXSRAlrsoIY7VYrTMqVskx6UvIos+tnZHVu3lB2pcNx47VhZ+Y2PB">
+    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css" crossorigin="anonymous"
+          integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK">
+    <link rel="stylesheet" href="signs.css">
+    <style>
+        body { margin: 0; background: var(--soft); color: var(--ink); font: 14px/1.35 "Overpass Variable", "Segoe UI", system-ui, sans-serif; }
+        #map { position: fixed; inset: 0; font: inherit; }
+        #no-map { position: fixed; inset: 0; display: grid; place-items: center; color: var(--mute); }
+        body:is(.trip, .route) .key { display: flex; }
+        @media (max-width: 760px) { .key { bottom: 44px; gap: 10px; font-size: 11px; } }   /* above the names of the map makers */
+        @media (max-width: 760px) { .route .key { top: 60px; bottom: auto; } }                         /* the card of the vehicle is there */
+        body.place #show-all { display: none; }
+        body.place .maplibregl-canvas-container { cursor: crosshair; }
+    </style>
+</head>
+<body>
+    <!-- Icons from Tabler Icons (tabler.io, MIT license) -->
+    <svg hidden>
+        <symbol id="icon-all" viewBox="0 0 24 24"><path d="M16 4h4v4M14 10l6-6M8 20H4v-4M4 20l6-6M16 20h4v-4M14 14l6 6M8 4H4v4M4 4l6 6"/></symbol>
+        <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+        <symbol id="icon-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+        <symbol id="icon-check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol>
+    </svg>
+
+    <div id="map"></div>
+    <p id="no-map" hidden>The map can’t be shown on this device. The rest of the app works.</p>
+
+    <div class="tools">
+        <button id="show-all" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-all"/></svg>Show all</button>
+        <button id="zoom-in" type="button" aria-label="Zoom in"><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg></button>
+        <button id="zoom-out" type="button" aria-label="Zoom out"><svg class="icon" aria-hidden="true"><use href="#icon-minus"/></svg></button>
+    </div>
+
+    <!-- map.js takes the colors of the route from here -->
+    <div id="key" class="key">
+        <i class="edge" hidden></i>
+        <span><i class="slow"></i>under 30 km/h</span>
+        <span><i class="normal"></i>30 to 50</span>
+        <span><i class="fast"></i>over 50</span>
+    </div>
+
+    <script src="_framework/hybridwebview.js"></script>
+    <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js" crossorigin="anonymous"
+            integrity="sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF"></script>
+    <script type="module" src="app-map.js"></script>
+</body>
+</html>

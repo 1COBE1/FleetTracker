@@ -20,6 +20,12 @@ public class SqlFleetQueries(string connectionString) : IFleetQueries
                DecelerationG, OccurredAt, IsAcknowledged
         FROM SafetyAlertsView";
 
+    private const string SelectStops = @"
+        SELECT StopId, TripId, SequenceNumber,
+               Name, Address, Latitude, Longitude,
+               Status, EstimatedArrival, ActualArrival
+        FROM TripStopsView";
+
     public Task<IEnumerable<VehicleView>> GetVehiclesAsync() => QueryAsync<VehicleView>(@"
         SELECT VehicleId, VehicleName, LicensePlate,
                Latitude, Longitude, Speed, Heading,
@@ -43,14 +49,32 @@ public class SqlFleetQueries(string connectionString) : IFleetQueries
             WHERE VehicleId = @VehicleId AND Status = 'InProgress'",
             new { VehicleId = vehicleId })).Any();
 
-    public Task<IEnumerable<TripStopView>> GetStopsAsync(Guid tripId) => QueryAsync<TripStopView>(@"
-        SELECT StopId, TripId, SequenceNumber,
-               Name, Address, Latitude, Longitude,
-               Status, EstimatedArrival, ActualArrival
-        FROM TripStopsView
-        WHERE TripId = @TripId
-        ORDER BY SequenceNumber",
-        new { TripId = tripId });
+    public Task<IEnumerable<TripStopView>> GetStopsAsync(Guid tripId)
+        => QueryAsync<TripStopView>(
+            $"{SelectStops} WHERE TripId = @TripId ORDER BY SequenceNumber", new { TripId = tripId });
+
+    public Task<IReadOnlyList<TripTimeline>> GetTimelineAsync(DateTime sinceUtc)
+        => GetTimelinesAsync("WHERE EndedAt IS NULL OR EndedAt >= @SinceUtc", new { SinceUtc = sinceUtc });
+
+    public async Task<TripTimeline?> GetTimelineAsync(Guid tripId)
+        => (await GetTimelinesAsync("WHERE TripId = @TripId", new { TripId = tripId })).SingleOrDefault();
+
+    // Three queries in one round trip, however many trips there are
+    private async Task<IReadOnlyList<TripTimeline>> GetTimelinesAsync(string where, object parameters)
+    {
+        var ofTheseTrips = $"WHERE TripId IN (SELECT TripId FROM TripStatusView {where})";
+
+        await using var connection = new SqlConnection(connectionString);
+        await using var results = await connection.QueryMultipleAsync($@"
+            {SelectTrips} {where} ORDER BY StartedAt;
+            {SelectStops} {ofTheseTrips} ORDER BY SequenceNumber;
+            {SelectAlerts} {ofTheseTrips} ORDER BY OccurredAt;", parameters);
+
+        var trips = (await results.ReadAsync<TripTimeline>()).AsList();
+        var stops = (await results.ReadAsync<TripStopView>()).ToLookup(s => s.TripId);
+        var alerts = (await results.ReadAsync<SafetyAlertView>()).ToLookup(a => a.TripId);
+        return trips.ConvertAll(t => t with { Stops = [.. stops[t.TripId]], Alerts = [.. alerts[t.TripId]] });
+    }
 
     public async Task<FleetSummary> GetSummaryAsync(DateTime sinceUtc)
         => (await QueryAsync<FleetSummary>(@"

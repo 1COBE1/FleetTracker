@@ -1,10 +1,32 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:MAUI.Controls"
              x:Class="MAUI.Views.StopPickerPage"
              Title="Pick Stop Location">
 
-    <WebView x:Name="PickerWebView"
-             Source="stop-picker.html"
-             Navigating="OnWebViewNavigating"/>
+    <Grid>
+        <controls:MapView x:Name="PickerMap"/>
+
+        <Border Style="{StaticResource Card}"
+                Margin="12,12,12,40"
+                MaximumWidthRequest="460"
+                HorizontalOptions="Center"
+                VerticalOptions="End">
+            <VerticalStackLayout Spacing="12">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                    <controls:StopMark x:Name="Mark" State="Next"/>
+                    <VerticalStackLayout Grid.Column="1" Spacing="1" Margin="0,3,0,0">
+                        <Label x:Name="NameLabel" Style="{StaticResource Name}"/>
+                        <Label x:Name="AddressLabel"
+                               Text="Tap the map where the stop is."
+                               Style="{StaticResource Meta}"
+                               LineBreakMode="WordWrap"
+                               MaxLines="3"/>
+                    </VerticalStackLayout>
+                </Grid>
+                <Button x:Name="UseButton" Text="Use this place" IsEnabled="False" Clicked="OnUseClicked"/>
+            </VerticalStackLayout>
+        </Border>
+    </Grid>
 </ContentPage>

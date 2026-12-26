@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MAUI.Models;
 using MAUI.Services;
@@ -6,29 +6,26 @@ using System.Collections.ObjectModel;
 
 namespace MAUI.ViewModels;
 
-public partial class StartTripViewModel : ObservableObject
+public partial class StartTripViewModel : PageViewModel
 {
     private readonly TripService _tripService;
     private readonly VehicleService _vehicleService;
     private readonly StopPickerService _stopPickerService;
 
     [ObservableProperty]
-    private ObservableCollection<VehicleModel> vehicles = new();
+    public partial ObservableCollection<VehicleModel> Vehicles { get; set; } = [];
 
     [ObservableProperty]
-    private VehicleModel? selectedVehicle;
+    public partial VehicleModel? SelectedVehicle { get; set; }
 
     [ObservableProperty]
-    private string driverName = string.Empty;
+    public partial string DriverName { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private string newStopName = string.Empty;
+    public partial string NewStopName { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private ObservableCollection<StopInputModel> stops = new();
-
-    [ObservableProperty]
-    private bool isLoading;
+    public partial ObservableCollection<StopInputModel> Stops { get; set; } = [];
 
     public StartTripViewModel(TripService tripService, VehicleService vehicleService, StopPickerService stopPickerService)
     {
@@ -40,42 +37,47 @@ public partial class StartTripViewModel : ObservableObject
     }
 
     [RelayCommand]
-    public async Task LoadVehiclesAsync()
+    public Task LoadVehiclesAsync() => LoadAsync(async () =>
     {
-        var result = await _vehicleService.GetAllAsync();
-        Vehicles = new ObservableCollection<VehicleModel>(result);
-    }
+        var chosen = SelectedVehicle?.VehicleId;
+        Vehicles = new(await _vehicleService.GetAllAsync());
+        SelectedVehicle = Vehicles.FirstOrDefault(v => v.VehicleId == chosen);
+    });
 
     [RelayCommand]
     private async Task PickStopLocationAsync()
     {
         if (string.IsNullOrWhiteSpace(NewStopName))
         {
-            await Shell.Current.DisplayAlert("Validation", "Enter a stop name before picking a location.", "OK");
+            await Shell.Current.DisplayAlertAsync("Validation", "Enter a stop name before picking a location.", "OK");
             return;
         }
-        await Shell.Current.GoToAsync("stoppicker");
+        await Shell.Current.GoToAsync($"stoppicker?number={Stops.Count + 1}&name={Uri.EscapeDataString(NewStopName)}");
     }
 
     [RelayCommand]
-    private void RemoveStop(StopInputModel stop) => Stops.Remove(stop);
+    private void RemoveStop(StopInputModel stop)
+    {
+        Stops.Remove(stop);
+        for (var i = 0; i < Stops.Count; i++) Stops[i].Number = i + 1;
+    }
 
     [RelayCommand]
     private async Task StartTripAsync()
     {
         if (SelectedVehicle is null)
         {
-            await Shell.Current.DisplayAlert("Validation", "Select a vehicle.", "OK");
+            await Shell.Current.DisplayAlertAsync("Validation", "Select a vehicle.", "OK");
             return;
         }
         if (string.IsNullOrWhiteSpace(DriverName))
         {
-            await Shell.Current.DisplayAlert("Validation", "Enter a driver name.", "OK");
+            await Shell.Current.DisplayAlertAsync("Validation", "Enter a driver name.", "OK");
             return;
         }
         if (Stops.Count == 0)
         {
-            await Shell.Current.DisplayAlert("Validation", "Add at least one stop.", "OK");
+            await Shell.Current.DisplayAlertAsync("Validation", "Add at least one stop.", "OK");
             return;
         }
 
@@ -88,12 +90,12 @@ public partial class StartTripViewModel : ObservableObject
                 DriverName,
                 Stops.ToList());
 
-            await Shell.Current.DisplayAlert("Success", "Trip started!", "OK");
+            await Shell.Current.DisplayAlertAsync("Success", "Trip started!", "OK");
             await Shell.Current.GoToAsync($"tripdetails?tripId={tripId}");
         }
         catch (HttpRequestException ex)
         {
-            await Shell.Current.DisplayAlert("Couldn't start the trip", ex.Message, "OK");
+            await Shell.Current.DisplayAlertAsync("Couldn't start the trip", ex.Message, "OK");
         }
         finally
         {
@@ -107,6 +109,7 @@ public partial class StartTripViewModel : ObservableObject
         {
             Stops.Add(new StopInputModel
             {
+                Number = Stops.Count + 1,
                 Name = NewStopName,
                 Address = address,
                 Latitude = latitude,

@@ -1,21 +1,22 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MAUI.Services;
 
 namespace MAUI.ViewModels;
 
-public partial class RegisterVehicleViewModel : ObservableObject
+public partial class RegisterVehicleViewModel : PageViewModel
 {
     private readonly VehicleService _vehicleService;
 
     [ObservableProperty]
-    private string licensePlate = string.Empty;
+    [NotifyPropertyChangedFor(nameof(PlateText))]
+    public partial string LicensePlate { get; set; } = string.Empty;
+
+    /// <summary>The plate above the form shows what is typed.</summary>
+    public string PlateText => string.IsNullOrWhiteSpace(LicensePlate) ? "SK-0000-AB" : LicensePlate;
 
     [ObservableProperty]
-    private string model = string.Empty;
-
-    [ObservableProperty]
-    private bool isLoading;
+    public partial string Model { get; set; } = string.Empty;
 
     public RegisterVehicleViewModel(VehicleService vehicleService)
     {
@@ -27,12 +28,12 @@ public partial class RegisterVehicleViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(LicensePlate))
         {
-            await Shell.Current.DisplayAlert("Validation", "Enter a license plate.", "OK");
+            await Shell.Current.DisplayAlertAsync("Validation", "Enter a license plate.", "OK");
             return;
         }
         if (string.IsNullOrWhiteSpace(Model))
         {
-            await Shell.Current.DisplayAlert("Validation", "Enter a vehicle model.", "OK");
+            await Shell.Current.DisplayAlertAsync("Validation", "Enter a vehicle model.", "OK");
             return;
         }
 
@@ -40,9 +41,13 @@ public partial class RegisterVehicleViewModel : ObservableObject
         try
         {
             await _vehicleService.RegisterVehicleAsync(LicensePlate, Model);
-            await Shell.Current.DisplayAlert("Success", "Vehicle registered successfully!", "OK");
+            await Shell.Current.DisplayAlertAsync("Success", "Vehicle registered successfully!", "OK");
             LicensePlate = string.Empty;
             Model = string.Empty;
+        }
+        catch (HttpRequestException ex)
+        {
+            await Shell.Current.DisplayAlertAsync("Couldn't register the vehicle", ex.Message, "OK");
         }
         finally
         {

@@ -1,103 +1,90 @@
 # FleetTracker UI Design Reference
 
-This document captures the current UI decisions for the .NET MAUI app so new pages and refactors stay visually consistent.
+The app and the web dashboard share one look, based on road signs: a motorway sign at the top, number plates for vehicles, and the same map with the same pins. This document describes it, so new pages stay consistent.
 
-## Design tokens
+## The language of the design
 
-Tokens live in `MAUI/Resources/Styles/Colors.xaml`.
+- **Green** is the sign and everything done, **yellow** is what is next, **red** is an alert. Nothing else has a color.
+- **Number plates** identify a vehicle everywhere: on its card, its pin and its page.
+- **Round is a vehicle, square is a stop, a diamond is harsh braking.** The same marks are on the map, in the lists and in the replay.
+- **Status is never color alone**: every state also has its own shape, number or text.
+- **Day and night** follow the system until someone chooses. In the app that is "Day or night colors" in the menu, in the dashboard the button in the header.
+- **Typeface**: Overpass, which is based on the lettering of road signs. The app has it in `MAUI/Resources/Fonts` (OFL license), the dashboard and the map load it from a CDN.
 
-- **Brand**
-  - Primary: `#0B6EF3`
-  - Secondary: `#00B894`
-- **Neutrals / surfaces**
-  - `SurfaceDefault`, `SurfaceSubtle`, `SurfaceElevated`
-  - Outlines: `SurfaceOutline`, `SurfaceOutlineStrong`
-- **Semantic**
-  - Success / Warning / Error / Info + matching `*Background`
-  - Cards with body text need the dark variant too (`SuccessBackgroundDark`, `WarningBackgroundDark`) via `AppThemeBinding`
-- **Spacing**
-  - `SpacingXS/S/M/L/XL`
-  - `CardPadding`
-  - `PageHorizontalPadding`
+## The app
 
-## Typography roles
+### Colors
 
-Defined in `MAUI/Resources/Styles/Styles.xaml`.
+`MAUI/Resources/Styles/Colors.xaml` has every color twice: `Sign` for the day and `SignNight` for the night. XAML uses the pair through `AppThemeBinding`, C# through `Palette.Paint`.
 
-- **Page title**: `PageTitleLabelStyle`
-- **Section header**: `SectionHeaderLabelStyle`
-- **Card title**: `CardTitleLabelStyle`
-- **Meta text**: `MetaLabelStyle`
+| Color | Used for |
+|---|---|
+| `Sign`, `OnSign`, `OnSignMute` | The header and the text on it |
+| `Soft`, `Panel`, `Hover`, `Line` | Page, cards and panels, pressed or disabled, thin lines |
+| `Ink`, `Mute`, `Idle` | Text, less important text, borders and things that are off |
+| `Go`, `GoHover`, `OnGo` | Buttons, stops that are done |
+| `Next`, `OnNext` | The next stop, progress, the chosen speed |
+| `Alert` | Harsh braking, ending a trip |
+| `PlateFace`, `PlateInk`, `PlateStrip` | Number plates |
 
-## Core components / patterns
+### Styles
 
-### Cards
+`MAUI/Resources/Styles/Styles.xaml`:
 
-Use:
+- **Text**: `Heading`, `Name`, `Meta` (small and muted), `Message` (in the middle of an empty page)
+- **Surfaces**: `Card`, `Separator`
+- **Buttons**: the default one is the main action of a page, `Secondary` everything else, `Destructive` for ending or stopping
+- **Choices**: `Segment`, for radio buttons next to each other
 
-- `CardStyle` (a `Border` style): elevated surface, rounded corners, subtle shadow.
+### Controls
 
-Applied to:
+`MAUI/Controls`:
 
-- Trip list/history items
-- Trip details sections (summary/stops/alerts)
-- Replay panels (event log + controls)
-- Simulator status panel
+| Control | What it is |
+|---|---|
+| `MapView` | The map. Pages call its methods (`ShowVehicles`, `ShowTrip`, `PickPlace`…) once it is `Ready` |
+| `MapSplit` | Map and panel next to each other, or on top of each other when the page is narrow |
+| `CardGrid` | A list of cards in as many columns as fit |
+| `PlateView` | A number plate |
+| `StopMark`, `StopsTrack` | The square of one stop; the row of squares of a whole trip |
+| `Figure` | A number with its label and unit |
+| `Field` | The box around an `Entry` or a `Picker`, green while it is in use |
 
-### Status pill
+Validation is shown with `DisplayAlertAsync("Validation", "...", "OK")` in the commands of the view models. Pages that load something derive their view model from `PageViewModel`, which has the loading state and the message for when the API can't be reached.
 
-Use:
-
-- `StatusPillStyle` (`Border`) + `StatusPillLabelStyle` (`Label`)
-- Color is driven by `DataTrigger` on status values (e.g. `InProgress`, `Completed`, `Cancelled`)
-
-### Forms
-
-Use:
-
-- `FieldContainerStyle` around `Entry`/`Picker` for consistent padding, outline, and surface.
-- Validation is shown via `DisplayAlert("Validation", "...", "OK")` in view-model commands.
-
-## Navigation & page structure
+### Navigation
 
 Defined in `MAUI/AppShell.xaml`.
 
-- **Core tabs**: Live Fleet, Trips, History, Start
-- **Flyout**: Fleet (back to the core tabs), Vehicles (Register Vehicle), Simulator
-- **Primary actions**: prefer `ToolbarItem` (e.g., Map → Trips) instead of custom in-page headers.
+- **Tabs**: Live Fleet, Trips, History, Start
+- **Menu**: Fleet (back to the tabs), Vehicles, Simulator, Day or night colors
+- What Windows draws itself is set in `MAUI/Platforms/Windows` (`App.xaml`, `SignTitleBar.cs`, and `ShellTabs.cs`, which keeps the right tab marked).
 
-## Map styling & overlays
+## The map
 
-Maps are Leaflet WebViews in `MAUI/Resources/Raw/`:
+There is one map, in `API/wwwroot/map.js`, with its styles in `signs.css`. The dashboard loads it as a page of the API. The app has a copy of the same files (linked in `MAUI.csproj`) and shows it in a `HybridWebView`; `MAUI/Resources/Raw/map` holds the page around it and `app-map.js`, which passes messages between C# and the map.
 
-- `map.html` (fleet map)
-- `trip-map.html` (trip details)
-- `replay-map.html` (trip replay)
-
-Conventions:
-
-- Use `--primary` (matches MAUI Primary) for vehicle and route line.
-- Stops use semantic colors:
-  - Pending: muted
-  - Active: warning
-  - Completed: success
-- A small legend is shown in the bottom-left for quick scanning.
+- **Pins** have an arrow (driving), pause bars (at a stop) or a P (parked). The ring around a pin has one piece per stop, yellow when done.
+- **Stops** are white with their number, yellow when next, green with a check when done.
+- **The route** is colored by speed. The colors come from the key on the page.
+- **Vehicles outside the view** get an arrow at the edge. Those close together share one, with their number.
+- **Motion**: pins glide from one update to the next. This is off when the system asks for reduced motion.
+- The background colors are at the top of `map.js`. The map data is from OpenStreetMap, so its credit in the corner has to stay readable.
 
 ## Web dashboard
 
-`API/wwwroot` holds one page (`index.html`, `dashboard.css`, `dashboard.js`), served by the API at `/`.
+`API/wwwroot` holds one page, served by the API at `/`.
 
-- **Colors** are CSS variables at the top of `dashboard.css`, based on the tokens above, with a second set for dark mode. Text and status colors are a step darker or lighter than the tokens where contrast needs it.
-- **Layout**: side panel with today's totals, vehicles and activity; map; a card over the map for the selected trip. On phones the map is on top and the card slides over the list.
-- **Status is never color alone**: stops show a number or a check mark, activity has an icon, standing vehicles are dots and moving ones arrows.
-- **Motion**: markers glide from one update to the next. This is off when the system asks for reduced motion.
+| File | Contents |
+|---|---|
+| `index.html` | Structure and icons |
+| `signs.css` | Colors, number plates, pins, buttons on the map. Shared with the app |
+| `dashboard.css` | Layout of the page |
+| `dashboard.js` | Loading, live updates, selected vehicle, activity |
+| `map.js` | The map, shared with the app |
+| `dom.js` | Small helpers for both |
+| `timeline.js` | Time axis and the track of each row |
 
-## Page examples
-
-- **Trip lists**
-  - `MAUI/Views/TripListPage.xaml`
-  - `MAUI/Views/TripHistoryPage.xaml`
-- **Details / replay**
-  - `MAUI/Views/TripDetailsPage.xaml`
-  - `MAUI/Views/TripReplayPage.xaml`
-
+- **Colors** are CSS variables at the top of `signs.css`, each with a day and a night value (`light-dark()`). They are the same as in the app.
+- **Timeline**: a line for the time driven, squares for stops, diamonds for harsh braking, dots up to the next stop, and the number of stops after that. Finished trips are faded.
+- **Phones**: the map is on top, the lists scroll below it, and the card slides over them.
