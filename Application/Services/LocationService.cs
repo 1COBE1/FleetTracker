@@ -13,6 +13,15 @@ public class LocationService(IEventStore eventStore, TimeProvider clock)
         => ChangeTripAsync(tripId, trip => trip.RecordLocation(
             vehicleId, new Location(latitude, longitude), speed, heading, clock.GetUtcNow()));
 
+    /// <summary>What a phone saved, oldest first. All of it is recorded or nothing is, and sending it again is harmless.</summary>
+    public Task RecordLocationsAsync(Guid tripId, Guid vehicleId, IReadOnlyList<MeasuredLocation> locations)
+        => ChangeTripAsync(tripId, trip =>
+        {
+            var now = clock.GetUtcNow();
+            foreach (var l in locations)
+                trip.RecordLocation(vehicleId, new Location(l.Latitude, l.Longitude), l.Speed, l.Heading, now, l.MeasuredAt);
+        });
+
     public Task ReportHarshBrakeAsync(
         Guid tripId, Guid vehicleId, double latitude, double longitude, double decelerationG)
         => ChangeTripAsync(tripId, trip => trip.ReportHarshBrake(
@@ -28,3 +37,5 @@ public class LocationService(IEventStore eventStore, TimeProvider clock)
             await eventStore.SaveAsync(trip);
         });
 }
+
+public record MeasuredLocation(double Latitude, double Longitude, double Speed, double Heading, DateTimeOffset MeasuredAt);

@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:MAUI.ViewModels"
+             xmlns:controls="clr-namespace:MAUI.Controls"
+             x:Class="MAUI.Views.DrivePage"
+             x:DataType="vm:DriveViewModel"
+             Shell.TabBarIsVisible="False"
+             Title="{Binding VehicleName}">
+
+    <ContentPage.Resources>
+        <!-- Green when it works, yellow when the driver should know something. The text says what. -->
+        <Style TargetType="BoxView" x:Key="Light">
+            <Setter Property="WidthRequest" Value="10"/>
+            <Setter Property="HeightRequest" Value="10"/>
+            <Setter Property="CornerRadius" Value="5"/>
+            <Setter Property="VerticalOptions" Value="Center"/>
+            <Setter Property="Color" Value="{AppThemeBinding Light={StaticResource Next}, Dark={StaticResource NextNight}}"/>
+        </Style>
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,*,Auto">
+
+        <!-- Where to go, large enough to read at a glance -->
+        <VerticalStackLayout Padding="20,4,20,14" Spacing="10"
+                             BackgroundColor="{AppThemeBinding Light={StaticResource Sign}, Dark={StaticResource SignNight}}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                <controls:StopMark Number="{Binding NextNumber}" State="Next" IsVisible="{Binding HasNext}" Margin="0,5,0,0"/>
+                <VerticalStackLayout Grid.Column="1">
+                    <Label Text="{Binding NextName}" FontFamily="OverpassBold" FontSize="26" TextColor="{StaticResource OnSign}"/>
+                    <Label Text="{Binding NextAddress}" FontSize="14" TextColor="{StaticResource OnSignMute}"/>
+                </VerticalStackLayout>
+            </Grid>
+            <HorizontalStackLayout Spacing="32" IsVisible="{Binding HasNext}">
+                <controls:Figure IsOnSign="True" Caption="straight line" Value="{Binding NextDistance}"/>
+                <controls:Figure IsOnSign="True" Caption="arrival about" Value="{Binding NextArrival}"/>
+            </HorizontalStackLayout>
+        </VerticalStackLayout>
+
+        <controls:MapView x:Name="DriveMap" Grid.Row="1"/>
+
+        <VerticalStackLayout Grid.Row="2" Padding="20,14,20,16" Spacing="14"
+                             BackgroundColor="{AppThemeBinding Light={StaticResource Panel}, Dark={StaticResource PanelNight}}">
+            <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="28">
+                <controls:Figure Caption="Speed" Value="{Binding Speed}" Unit="km/h"/>
+                <controls:Figure Grid.Column="1" Caption="Driven" Value="{Binding Driven}" Unit="km"/>
+                <controls:StopsTrack Grid.Column="2" Total="{Binding StopsTotal}" Done="{Binding StopsDone}" VerticalOptions="Center"/>
+            </Grid>
+
+            <VerticalStackLayout Spacing="6">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                    <BoxView Style="{StaticResource Light}">
+                        <BoxView.Triggers>
+                            <DataTrigger TargetType="BoxView" Binding="{Binding IsGpsGood}" Value="True">
+                                <Setter Property="Color" Value="{AppThemeBinding Light={StaticResource Go}, Dark={StaticResource GoNight}}"/>
+                            </DataTrigger>
+                        </BoxView.Triggers>
+                    </BoxView>
+                    <Label Grid.Column="1" Text="{Binding GpsText}"/>
+                </Grid>
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                    <BoxView Style="{StaticResource Light}">
+                        <BoxView.Triggers>
+                            <DataTrigger TargetType="BoxView" Binding="{Binding IsSendingGood}" Value="True">
+                                <Setter Property="Color" Value="{AppThemeBinding Light={StaticResource Go}, Dark={StaticResource GoNight}}"/>
+                            </DataTrigger>
+                        </BoxView.Triggers>
+                    </BoxView>
+                    <Label Grid.Column="1" Text="{Binding SendingText}" LineBreakMode="WordWrap"/>
+                </Grid>
+            </VerticalStackLayout>
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <Button Text="{Binding PauseText}" Command="{Binding PauseCommand}" Style="{StaticResource Secondary}" HeightRequest="52"/>
+                <Button Grid.Column="1" Text="End trip" Command="{Binding EndCommand}" Style="{StaticResource Destructive}" HeightRequest="52"/>
+            </Grid>
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

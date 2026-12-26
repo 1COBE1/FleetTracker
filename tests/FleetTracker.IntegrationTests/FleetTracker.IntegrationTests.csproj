@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\API\API.csproj" />
+    <ProjectReference Include="..\..\Driving\Driving.csproj" />
   </ItemGroup>
 
 </Project>

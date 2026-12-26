@@ -173,6 +173,44 @@ public class TripTests
     }
 
     [Fact]
+    public void Locations_a_phone_sends_again_are_skipped()
+    {
+        var trip = NewTrip();
+        DriveAt(trip, 41.90, Now.AddMinutes(1));
+        DriveAt(trip, 41.91, Now.AddMinutes(2));
+        var events = trip.NewEvents.Count;
+
+        DriveAt(trip, 41.90, Now.AddMinutes(1));
+        DriveAt(trip, 41.91, Now.AddMinutes(2));
+
+        Assert.Equal(events, trip.NewEvents.Count);
+        Assert.Equal(1.112, trip.DistanceKm, precision: 3);
+    }
+
+    [Fact]
+    public void Late_locations_get_the_time_they_were_measured()
+    {
+        var trip = NewTrip();
+        DriveAt(trip, Depot.Latitude, Now.AddMinutes(10));
+
+        Assert.Equal(Now.AddMinutes(10), trip.NewEvents.OfType<LocationUpdated>().Single().Timestamp);
+        Assert.Equal(Now.AddMinutes(10), trip.NewEvents.OfType<StopCompleted>().Single().ArrivedAt);
+
+        trip.End(Now.AddHours(1), endedAt: Now.AddMinutes(12));
+        Assert.Equal(Now.AddMinutes(12), trip.NewEvents.OfType<TripEnded>().Single().EndedAt);
+    }
+
+    [Fact]
+    public void A_wrong_clock_on_a_phone_cannot_put_locations_outside_the_trip()
+    {
+        var trip = NewTrip();
+        DriveAt(trip, 41.90, Now.AddDays(-1));
+        DriveAt(trip, 41.91, Now.AddDays(1));
+
+        Assert.Equal([Now, Now.AddHours(1)], trip.NewEvents.OfType<LocationUpdated>().Select(e => e.Timestamp));
+    }
+
+    [Fact]
     public void Another_vehicle_cannot_report_on_the_trip()
     {
         var trip = NewTrip();
@@ -211,4 +249,8 @@ public class TripTests
 
     private static void Drive(Trip trip, double latitude, double speed = 50)
         => trip.RecordLocation(VehicleId, new Location(latitude, 21.40), speed, 0, Now);
+
+    // It arrives an hour after the start
+    private static void DriveAt(Trip trip, double latitude, DateTimeOffset measuredAt)
+        => trip.RecordLocation(VehicleId, new Location(latitude, 21.40), 50, 0, Now.AddHours(1), measuredAt);
 }

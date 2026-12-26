@@ -16,6 +16,17 @@ public record Location(double Latitude, double Longitude)
         return R * c;
     }
 
+    /// <summary>The direction to go, in degrees. 0 is north, 90 is east.</summary>
+    public double HeadingTo(Location other)
+    {
+        var dLon = ToRadians(other.Longitude - Longitude);
+        var (from, to) = (ToRadians(Latitude), ToRadians(other.Latitude));
+
+        var east = Math.Sin(dLon) * Math.Cos(to);
+        var north = Math.Cos(from) * Math.Sin(to) - Math.Sin(from) * Math.Cos(to) * Math.Cos(dLon);
+        return (Math.Atan2(east, north) * 180 / Math.PI + 360) % 360;
+    }
+
     private static double ToRadians(double degrees)
         => degrees * Math.PI / 180;
 }

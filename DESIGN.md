@@ -57,8 +57,13 @@ Validation is shown with `DisplayAlertAsync("Validation", "...", "OK")` in the c
 Defined in `MAUI/AppShell.xaml`.
 
 - **Tabs**: Live Fleet, Trips, History, Start
-- **Menu**: Fleet (back to the tabs), Vehicles, Simulator, Day or night colors
+- **Menu**: Fleet (back to the tabs), Vehicles, Simulator, Day or night colors, Server address
+- **Driving** (`DrivePage`) opens from a trip on a phone, and by itself when the app starts in the middle of one. It has no tabs, so nothing else is easy to hit by accident.
 - What Windows draws itself is set in `MAUI/Platforms/Windows` (`App.xaml`, `SignTitleBar.cs`, and `ShellTabs.cs`, which keeps the right tab marked).
+
+### The driving screen
+
+A driver looks at it for a second at most, so it answers one question per area: where to go (large, on the sign), where am I (the map), and does it work (two lights with a sentence each). The lights are green when all is well and yellow when the driver should know something, such as "No connection. 12 positions are saved on this phone." No connection is never an error message: driving simply goes on.
 
 ## The map
 

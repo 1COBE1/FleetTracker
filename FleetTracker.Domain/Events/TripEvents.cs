@@ -17,7 +17,8 @@ public record LocationUpdated(
     double Speed,
     double Heading,
     double DistanceDelta,       // km since the trip's previous ping
-    DateTimeOffset Timestamp
+    DateTimeOffset Timestamp,
+    DateTimeOffset? MeasuredAt = null   // by the phone's own clock; null for vehicles that report live
 ) : DomainEvent;
 
 public record EtaChanged(

@@ -31,6 +31,19 @@ Content-Type: application/json
 
 { "tripId": "{{tripId}}", "vehicleId": "{{vehicleId}}", "latitude": 41.9990, "longitude": 21.4230, "speed": 45, "heading": 290 }
 
+### Send what a phone saved while it was offline, oldest first (sending it twice is harmless)
+POST {{host}}/api/location/batch
+Content-Type: application/json
+
+{
+  "tripId": "{{tripId}}",
+  "vehicleId": "{{vehicleId}}",
+  "locations": [
+    { "latitude": 41.9990, "longitude": 21.4230, "speed": 45, "heading": 290, "measuredAt": "2026-01-01T08:00:00Z" },
+    { "latitude": 41.9994, "longitude": 21.4218, "speed": 42, "heading": 292, "measuredAt": "2026-01-01T08:00:03Z" }
+  ]
+}
+
 ### Report a harsh brake
 POST {{host}}/api/location/harsh-brake
 Content-Type: application/json

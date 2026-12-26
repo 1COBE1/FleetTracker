@@ -6,7 +6,7 @@ Live fleet tracking with trip replay, built with event sourcing.
 
 ![The web dashboard: twelve vehicles driving through Skopje, one of them opened to follow its trip](docs/images/dashboard.gif)
 
-Vehicles send location updates to an ASP.NET Core API. Every update is stored as an event, projected into read models, and pushed over SignalR to a web dashboard and a .NET MAUI app. Because the events are kept, any trip can be played back later, second by second.
+Vehicles send location updates to an ASP.NET Core API. Every update is stored as an event, projected into read models, and pushed over SignalR to a web dashboard and a .NET MAUI app. A driver can use the same app on an Android phone to send its GPS position, with or without a connection. Because the events are kept, any trip can be played back later, second by second.
 
 ## See it live
 
@@ -26,6 +26,12 @@ It opens the dashboard with twelve vehicles on real roads, already an hour into 
 |---|---|
 | ![Live fleet map](docs/images/fleet-map.jpg) | ![Trip details](docs/images/trip-details.jpg) |
 
+### Driving with a phone
+
+| Offline, and still counting | Trip details |
+|---|---|
+| ![The driving screen without a connection: next stop, map, speed, and the number of positions saved on the phone](docs/images/drive-offline.png) | ![The trip on a phone, with the button to drive it](docs/images/drive-trip.png) |
+
 ## Features
 
 - **Live map** of every vehicle, updated over SignalR without polling
@@ -36,6 +42,7 @@ It opens the dashboard with twelve vehicles on real roads, already an hour into 
 - **Safety alerts**: harsh braking shows up on the open trip straight away
 - **Trip replay** from the event stream, with play, pause, seek and 1× to 20× speed
 - **Trip rules**: one active trip per vehicle, and no updates once a trip has ended
+- **Driving with an Android phone**: its GPS follows the trip, also while the screen is off. Without a connection everything is saved on the phone and sent later, with the times it really happened
 - **Simulated fleet** that follows real roads, slows down for bends, waits at stops and sometimes brakes hard, so no GPS hardware is needed
 
 ## How it works
@@ -43,6 +50,7 @@ It opens the dashboard with twelve vehicles on real roads, already an hour into 
 ```mermaid
 flowchart LR
     Fleet["Simulated fleet"] -- "location update" --> S["API and services"]
+    Phone["Driver's phone<br/>GPS and SQLite"] -- "saved positions,<br/>in batches" --> S
     App["MAUI app and<br/>web dashboard"] -- "command" --> S
     S -- "load, decide" --> A["Trip and Vehicle<br/>aggregates"]
     A -- "new events" --> ES
@@ -69,19 +77,23 @@ Screens query the read models. Replay reads the trip's events directly.
 - **Read models are disposable.** Everything in them comes from events, so they can be thrown away and rebuilt.
 - **Old events stay readable.** Events are never edited. When their format changes, `EventUpgrader` fills in what older ones lack while they are read.
 
+- **The phone saves first and sends second.** Every position goes into SQLite before anything tries to send it, so a tunnel, a closed app or an empty battery loses nothing that was measured. If an answer gets lost, the phone sends the batch again and the `Trip` skips what it already has.
+- **The phone runs the same rules.** `Trip` has no dependencies, so the app replays the drive through the same class as the server. Stops, distance and arrival times work offline, and both sides get the same result.
+
 | Project | Contents |
 |---|---|
 | `FleetTracker.Domain` | `Trip` and `Vehicle` aggregates, events, rules. No dependencies |
 | `Application` | Services that load, change and save aggregates; read model types; interfaces |
 | `Infrastructure` | SQL event store, read model projector, rebuild and queries |
 | `API` | Controllers, SignalR hub, error handling, demo mode, and the web dashboard in `wwwroot` (HTML, CSS and JavaScript modules, no build step) |
+| `Driving` | The driver's side of the app without the user interface: filtering GPS positions, saving them in SQLite, sending them |
 | `Simulator` | Vehicles that drive real routes and report to the API; also a load test |
 | `MAUI` | The app: MVVM view models, pages, and the dashboard's map in a `HybridWebView` |
 | `tests` | Unit tests for the rules, integration tests for the API on a real SQL Server |
 | `database` | SQL schema, applied by the API when it starts in development |
 | `tools` | Script that fetched the simulator's routes |
 
-**Built with** .NET 10, ASP.NET Core, SignalR, MediatR, Dapper, SQL Server, .NET MAUI, CommunityToolkit.Mvvm, MapLibre GL, and xUnit.
+**Built with** .NET 10, ASP.NET Core, SignalR, MediatR, Dapper, SQL Server, .NET MAUI, SQLite, CommunityToolkit.Mvvm, MapLibre GL, and xUnit.
 
 ## Run it with your own data
 
@@ -109,6 +121,28 @@ To use another SQL Server, set the `ConnectionStrings__FleetDb` environment vari
 
 You can also call the API directly with the requests in [`API/API.http`](API/API.http).
 
+### Drive with a phone
+
+The app runs on an Android emulator or a phone with USB debugging. With the API running:
+
+```powershell
+dotnet build MAUI -f net10.0-android -t:Run
+```
+
+An emulator finds the API by itself. A phone on a USB cable does after this command (`adb` is in the `platform-tools` folder of the Android SDK):
+
+```powershell
+adb reverse tcp:5108 tcp:5108
+```
+
+To leave the desk, let the API listen on the network and enter the address of your PC under **Server address** in the app's menu. Only do this on a network you trust, because the API has no authentication. Away from that network the phone saves everything and sends it when you are back.
+
+```powershell
+dotnet run --project API -- --urls http://0.0.0.0:5108
+```
+
+Start a trip, open it in the **Trips** tab and tap **Drive with this phone**. Switch on airplane mode on the way to see what happens without a connection.
+
 ## Tests
 
 ```powershell
@@ -116,7 +150,7 @@ dotnet test tests/FleetTracker.UnitTests
 dotnet test tests/FleetTracker.IntegrationTests
 ```
 
-The integration tests run the real API on a new LocalDB database and drop it afterwards. To use another SQL Server, set `FLEET_TEST_SERVER` to its connection string. GitHub Actions runs both, and builds the Windows app, on every pull request and every push to `master`.
+The integration tests run the real API on a new LocalDB database and drop it afterwards. They also drive trips over a connection that fails, loses answers and comes back. To use another SQL Server, set `FLEET_TEST_SERVER` to its connection string. GitHub Actions runs both, and builds the Windows app, on every pull request and every push to `master`.
 
 ## Load test
 
@@ -143,7 +177,10 @@ It runs in one transaction, so if anything fails the current read models stay as
 - A trip is loaded from all of its events on every update. That took about 50 ms after 10,000 updates and 135 ms after 30,000 on a desktop PC; snapshots would keep it constant.
 - The API has no authentication.
 - The ETA is the straight-line distance at the current speed. In the demo, half of the estimates are within a minute of the real arrival and 90% within four.
-- The app is set up for Android, iOS and macOS too, but has only been tested on Windows.
+- When a trip is ended by someone else, what a phone saved offline and hadn't sent yet is not added to it anymore.
+- After a trip ended offline, the phone sends the rest while the app is open. If Android closes it first, that happens the next time it is opened.
+- Harsh braking isn't measured by the phone. Only the simulators report it.
+- Driving was tested on an Android 16 emulator, not yet on the road. On iOS it would only work while the app is open. The app is set up for iOS and macOS, but has never run there.
 
 ## Credits
 

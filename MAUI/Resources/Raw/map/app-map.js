@@ -113,6 +113,10 @@ const actions = {
         if (vehicle === selected || mode === 'trip') keepInView(vehicle);
     },
 
+    follow(vehicleId) {
+        if (vehicles.has(vehicleId)) follow(vehicles.get(vehicleId));
+    },
+
     showAlert(vehicleId) {
         if (vehicles.has(vehicleId)) showAlert(vehicles.get(vehicleId));
     },

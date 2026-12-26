@@ -24,7 +24,9 @@ public abstract partial class PageViewModel : ObservableObject
         {
             Message = e is HttpRequestException { StatusCode: not null }
                 ? e.Message
-                : "The API can’t be reached. Start it, then open this page again.";
+                : DeviceInfo.Idiom == DeviceIdiom.Desktop
+                    ? "The API can’t be reached. Start it, then open this page again."
+                    : "The server can’t be reached. Check your connection, and the server address in the menu.";
         }
         finally
         {

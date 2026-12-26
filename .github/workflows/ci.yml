@@ -60,4 +60,4 @@ jobs:
       # Release also compiles every page's XAML, which a Debug build doesn't check.
       # Only the Windows target, so the Android and iOS workloads aren't needed.
       - name: Build
-        run: dotnet build MAUI -c Release -p:TargetFrameworks=net10.0-windows10.0.19041.0
+        run: dotnet build MAUI -c Release -p:WindowsOnly=true

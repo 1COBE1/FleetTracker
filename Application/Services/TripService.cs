@@ -33,7 +33,7 @@ public class TripService(IEventStore eventStore, IFleetQueries queries, TimeProv
         return tripId;
     }
 
-    public Task EndTripAsync(Guid tripId)
+    public Task EndTripAsync(Guid tripId, DateTimeOffset? endedAt = null)
         => ConflictRetry.RunAsync(async () =>
         {
             var trip = await eventStore.LoadAsync<Trip>(Trip.StreamIdOf(tripId))
@@ -41,7 +41,7 @@ public class TripService(IEventStore eventStore, IFleetQueries queries, TimeProv
             var vehicle = await eventStore.LoadAsync<Vehicle>(Vehicle.StreamIdOf(trip.VehicleId))
                 ?? throw new EntityNotFoundException($"Vehicle {trip.VehicleId} not found.");
 
-            trip.End(clock.GetUtcNow());
+            trip.End(clock.GetUtcNow(), endedAt);
             vehicle.ReleaseTrip(tripId);
 
             await eventStore.SaveAsync(vehicle, trip);

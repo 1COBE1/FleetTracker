@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using FleetTracker.Domain.Events;
+using FleetTracker.Driving;
 using MAUI.Models;
 using MAUI.Services;
 
@@ -11,6 +13,7 @@ public partial class TripDetailsViewModel : PageViewModel, IDisposable
     private readonly TripService _tripService;
     private readonly AlertService _alertService;
     private readonly FleetSignalRService _signalR;
+    private readonly DriveTracker _tracker;
 
     // For the map
     public event Action? OnTripLoaded;
@@ -18,7 +21,7 @@ public partial class TripDetailsViewModel : PageViewModel, IDisposable
     public event Action<Guid, MapPosition>? OnVehicleMoved;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanEnd))]
+    [NotifyPropertyChangedFor(nameof(CanEnd), nameof(CanDrive))]
     public partial TripModel? Trip { get; set; }
 
     [ObservableProperty]
@@ -32,14 +35,18 @@ public partial class TripDetailsViewModel : PageViewModel, IDisposable
 
     public bool CanEnd => Trip is { IsOver: false };
 
+    /// <summary>A PC doesn't ride along.</summary>
+    public bool CanDrive => CanEnd && DeviceInfo.Idiom != DeviceIdiom.Desktop;
+
     /// <summary>Where the vehicle has been since the start.</summary>
     public List<MapPosition> Route { get; private set; } = [];
 
-    public TripDetailsViewModel(TripService tripService, AlertService alertService, FleetSignalRService signalR)
+    public TripDetailsViewModel(TripService tripService, AlertService alertService, FleetSignalRService signalR, DriveTracker tracker)
     {
         _tripService = tripService;
         _alertService = alertService;
         _signalR = signalR;
+        _tracker = tracker;
 
         _signalR.OnSafetyAlert += OnSafetyAlert;
         _signalR.OnTripStatusChanged += OnTripStatusChanged;
@@ -86,7 +93,9 @@ public partial class TripDetailsViewModel : PageViewModel, IDisposable
         IsLoading = true;
         try
         {
-            await _tripService.EndTripAsync(Trip.TripId);
+            // When this phone drives it, there can be positions that have to go first
+            if (_tracker.Current?.Details.TripId == Trip.TripId) await _tracker.EndAsync();
+            else await _tripService.EndTripAsync(Trip.TripId);
             Trip = await _tripService.GetByIdAsync(Trip.TripId);
             OnTripUpdated?.Invoke();
         }
@@ -98,6 +107,34 @@ public partial class TripDetailsViewModel : PageViewModel, IDisposable
         {
             IsLoading = false;
         }
+    }
+
+    [RelayCommand]
+    private async Task DriveAsync()
+    {
+        if (Trip is null) return;
+
+        if (_tracker.IsEnding(Trip.TripId))
+        {
+            await Shell.Current.DisplayAlertAsync("Already ended", "You ended this trip. The server hears about it as soon as there is a connection.", "OK");
+            return;
+        }
+        if (_tracker.Current is { } current && current.Details.TripId != Trip.TripId)
+        {
+            await Shell.Current.DisplayAlertAsync("Already driving", $"End the trip of {current.Details.VehicleName} first.", "OK");
+            return;
+        }
+
+        if (_tracker.Current is null && !await _tracker.BeginAsync(new DriveDetails(
+                Trip.TripId, Trip.VehicleId, Trip.VehicleName, Trip.DriverName, Trip.StartedAt,
+                Stops.Select(s => new PlannedStop(s.StopId, s.SequenceNumber, s.Name, s.Address, s.Latitude, s.Longitude)).ToList(),
+                Stops.Where(s => s.IsCompleted).Select(s => s.StopId).ToList(),
+                Trip.DistanceTraveled)))
+        {
+            await DriveViewModel.ExplainPermissionAsync();
+            return;
+        }
+        await Shell.Current.GoToAsync("drive");
     }
 
     [RelayCommand]

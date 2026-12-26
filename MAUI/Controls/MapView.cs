@@ -38,6 +38,9 @@ public class MapView : HybridWebView
     /// <summary>Where the selected vehicle has been on its trip. It grows with every <see cref="Move"/>.</summary>
     public void ShowRoute(Guid vehicleId, IEnumerable<MapPosition> route) => Send("showRoute", vehicleId, route);
 
+    /// <summary>Keeps this vehicle in view, until someone drags the map away.</summary>
+    public void Follow(Guid vehicleId) => Send("follow", vehicleId);
+
     public void ShowAlert(Guid vehicleId) => Send("showAlert", vehicleId);
 
     public void ClearSelection() => Send("clearSelection");

@@ -19,6 +19,8 @@ public class Trip : AggregateRoot
 
     private readonly List<TripStop> _stops = [];
     private Location? _lastLocation;
+    private DateTimeOffset _lastEventAt;
+    private DateTimeOffset? _lastMeasuredAt;
 
     public Guid Id { get; private set; }
     public Guid VehicleId { get; private set; }
@@ -41,16 +43,24 @@ public class Trip : AggregateRoot
         return trip;
     }
 
-    public void RecordLocation(Guid vehicleId, Location location, double speed, double heading, DateTimeOffset now)
+    /// <param name="measuredAt">
+    /// For a phone that saved the location while it was offline. It also tells which locations are here
+    /// already, because a phone sends them again when it never got an answer.
+    /// </param>
+    public void RecordLocation(
+        Guid vehicleId, Location location, double speed, double heading, DateTimeOffset now, DateTimeOffset? measuredAt = null)
     {
         EnsureInProgress();
         EnsureOwnVehicle(vehicleId);
+
+        if (measuredAt <= _lastMeasuredAt) return;
+        now = PlaceInTrip(measuredAt, now);
 
         // The first update of a trip adds no distance, wherever the vehicle was before
         var distance = _lastLocation?.DistanceTo(location) ?? 0;
 
         Raise(new LocationUpdated(
-            Id, VehicleId, location.Latitude, location.Longitude, speed, heading, distance, now));
+            Id, VehicleId, location.Latitude, location.Longitude, speed, heading, distance, now, measuredAt));
 
         CheckNextStop(location, now);
         UpdateEta(location, speed, now);
@@ -65,14 +75,22 @@ public class Trip : AggregateRoot
             Id, VehicleId, VehicleName, location.Latitude, location.Longitude, decelerationG, now));
     }
 
-    public void End(DateTimeOffset now)
+    /// <param name="endedAt">For a driver who ended the trip while offline.</param>
+    public void End(DateTimeOffset now, DateTimeOffset? endedAt = null)
     {
         EnsureInProgress();
-        Raise(new TripEnded(Id, VehicleId, DistanceKm, StopsCompleted, now));
+        Raise(new TripEnded(Id, VehicleId, DistanceKm, StopsCompleted, PlaceInTrip(endedAt, now)));
     }
 
-    // Stops are visited in order, so only the next one counts
-    private TripStop? NextStop => _stops.FirstOrDefault(s => s.Status != StopStatus.Completed);
+    // The clock of a phone can be wrong, but time in a trip never runs back or ahead of ours
+    private DateTimeOffset PlaceInTrip(DateTimeOffset? time, DateTimeOffset now)
+    {
+        if (time is not { } at || at > now) return now;
+        return at < _lastEventAt ? _lastEventAt : at;
+    }
+
+    /// <summary>Stops are visited in order, so only this one counts.</summary>
+    public TripStop? NextStop => _stops.FirstOrDefault(s => s.Status != StopStatus.Completed);
 
     private void CheckNextStop(Location location, DateTimeOffset now)
     {
@@ -115,12 +133,15 @@ public class Trip : AggregateRoot
                 VehicleId = e.VehicleId;
                 VehicleName = e.VehicleName;
                 Status = TripStatus.InProgress;
+                _lastEventAt = e.StartedAt;
                 _stops.AddRange(e.PlannedStops.OrderBy(s => s.SequenceNumber).Select(s => new TripStop(s)));
                 break;
 
             case LocationUpdated e:
                 _lastLocation = new Location(e.Latitude, e.Longitude);
                 DistanceKm += e.DistanceDelta;
+                _lastEventAt = e.Timestamp;
+                _lastMeasuredAt = e.MeasuredAt ?? _lastMeasuredAt;
                 break;
 
             case StopApproached e:

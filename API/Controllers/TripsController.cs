@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using FleetTracker.Application.Abstractions;
 using FleetTracker.Application.Services;
 using FleetTracker.Domain.Events;
@@ -76,9 +77,10 @@ public class TripsController : ControllerBase
     }
 
     [HttpPost("{tripId}/end")]
-    public async Task<IActionResult> EndTrip(Guid tripId)
+    public async Task<IActionResult> EndTrip(
+        Guid tripId, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] EndTripRequest? request)
     {
-        await _tripService.EndTripAsync(tripId);
+        await _tripService.EndTripAsync(tripId, request?.EndedAt);
         return Ok();
     }
 
@@ -97,6 +99,9 @@ public record StartTripRequest(
     string DriverName,
     List<StopRequest> Stops
 );
+
+/// <summary>Without a time, the trip ends now.</summary>
+public record EndTripRequest(DateTimeOffset? EndedAt);
 
 public record StopRequest(
     string Name,

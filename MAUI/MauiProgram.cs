@@ -1,4 +1,5 @@
 using CommunityToolkit.Maui;
+using FleetTracker.Driving;
 using MAUI.Services;
 using MAUI.ViewModels;
 using MAUI.Views;
@@ -28,8 +29,7 @@ public static class MauiProgram
         WinUI.ShellTabs.SelectOnlyTheOpenOne();
 #endif
 
-        // Backend URL - change this to your machine's IP when testing on device
-        var backendUrl = "http://localhost:5108";
+        var backendUrl = ServerAddress.Current;
 
         // Services (Singleton - one instance for app lifetime)
         builder.Services.AddHttpClient<VehicleService>(client =>
@@ -45,6 +45,23 @@ public static class MauiProgram
             client.BaseAddress = new Uri(backendUrl));
 
         builder.Services.AddSingleton(new FleetSignalRService($"{backendUrl}/fleetHub"));
+
+        // Driving a trip with this phone: goes on whatever page is open
+#if ANDROID
+        builder.Services.AddSingleton<IGps, AndroidGps>();
+#else
+        builder.Services.AddSingleton<IGps, DeviceGps>();
+#endif
+        builder.Services.AddSingleton(_ => new DriveStore(Path.Combine(FileSystem.AppDataDirectory, "drives.db")));
+        builder.Services.AddSingleton(sp => new DriveTracker(
+            sp.GetRequiredService<DriveStore>(),
+            new DriveSender(
+                new HttpClient { BaseAddress = new Uri(backendUrl), Timeout = TimeSpan.FromSeconds(15) },
+                sp.GetRequiredService<DriveStore>()),
+            sp.GetRequiredService<IGps>(),
+            TimeProvider.System));
+        builder.Services.AddTransient<DriveViewModel>();
+        builder.Services.AddTransient<DrivePage>();
 
         // ViewModels (Transient - new instance per page)
         builder.Services.AddTransient<FleetMapViewModel>();
