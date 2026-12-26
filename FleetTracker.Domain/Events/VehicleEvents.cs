@@ -5,3 +5,13 @@ public record VehicleRegistered(
     string LicensePlate,
     string Model
 ) : DomainEvent;
+
+public record TripAssigned(
+    Guid VehicleId,
+    Guid TripId
+) : DomainEvent;
+
+public record TripReleased(
+    Guid VehicleId,
+    Guid TripId
+) : DomainEvent;

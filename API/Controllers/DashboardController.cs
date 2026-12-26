@@ -1,5 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
-using FleetTracker.API.Services;
+using FleetTracker.Application.Abstractions;
 
 namespace FleetTracker.API.Controllers;
 
@@ -7,24 +7,24 @@ namespace FleetTracker.API.Controllers;
 [Route("api/dashboard")]
 public class DashboardController : ControllerBase
 {
-    private readonly LocationService _locationService;
+    private readonly IFleetQueries _queries;
 
-    public DashboardController(LocationService locationService)
+    public DashboardController(IFleetQueries queries)
     {
-        _locationService = locationService;
+        _queries = queries;
     }
 
     [HttpGet("live-map")]
     public async Task<IActionResult> GetLiveMap()
     {
-        var positions = await _locationService.GetAllVehiclePositionsAsync();
+        var positions = await _queries.GetVehiclesAsync();
         return Ok(positions);
     }
 
     [HttpGet("alerts")]
     public async Task<IActionResult> GetAlerts()
     {
-        var alerts = await _locationService.GetSafetyAlertsAsync();
+        var alerts = await _queries.GetAlertsAsync();
         return Ok(alerts);
     }
 }

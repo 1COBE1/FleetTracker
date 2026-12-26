@@ -1,36 +1,33 @@
+using FleetTracker.API.Handlers;
 using FleetTracker.API.Hubs;
 using FleetTracker.API.Json;
-using FleetTracker.API.Services;
-using FleetTracker.API.Handlers;
-using FleetTracker.Application.Handlers;
+using FleetTracker.Application.Abstractions;
+using FleetTracker.Application.Services;
 using FleetTracker.Infrastructure.EventStore;
-using FleetTracker.Infrastructure.Repositories;
+using FleetTracker.Infrastructure.ReadModels;
 using MediatR;
 
 var builder = WebApplication.CreateBuilder(args);
 
 var connectionString = builder.Configuration.GetConnectionString("FleetDb")!;
 
-// Infrastructure — repositories stay Singleton (stateless Dapper wrappers)
-builder.Services.AddSingleton(new VehicleRepository(connectionString));
-builder.Services.AddSingleton(new TripRepository(connectionString));
-builder.Services.AddSingleton(new LocationRepository(connectionString));
+// Write side: event store and the read models it keeps up to date
+builder.Services.AddSingleton<ReadModelProjector>();
+builder.Services.AddSingleton(sp => new ReadModelRebuilder(connectionString, sp.GetRequiredService<ReadModelProjector>()));
+builder.Services.AddScoped<IEventStore>(sp => new SqlEventStore(
+    connectionString, sp.GetRequiredService<ReadModelProjector>(), sp.GetRequiredService<IPublisher>()));
 
-// MediatR — scans both API and Application assemblies for handlers
-builder.Services.AddMediatR(cfg =>
-{
-    cfg.RegisterServicesFromAssemblyContaining<ReadModelHandler>(); // Application project
-    cfg.RegisterServicesFromAssemblyContaining<Program>();          // API project (SignalRHandler)
-});
-
-// SqlEventStore — Scoped so it can receive the Scoped IPublisher
-builder.Services.AddScoped<SqlEventStore>(sp =>
-    new SqlEventStore(connectionString, sp.GetRequiredService<IPublisher>()));
+// Read side
+builder.Services.AddSingleton<IFleetQueries>(new SqlFleetQueries(connectionString));
 
 // Services
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<VehicleService>();
 builder.Services.AddScoped<TripService>();
 builder.Services.AddScoped<LocationService>();
+
+// MediatR: tells SignalRHandler about saved events
+builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblyContaining<Program>());
 
 // SignalR
 builder.Services.AddSignalR()
@@ -52,6 +49,14 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+// dotnet run --project API -- rebuild-read-models
+if (args.Contains("rebuild-read-models"))
+{
+    var replayed = await app.Services.GetRequiredService<ReadModelRebuilder>().RebuildAsync();
+    Console.WriteLine($"Read models rebuilt from {replayed} events.");
+    return;
+}
 
 app.UseExceptionHandler();
 app.UseCors();

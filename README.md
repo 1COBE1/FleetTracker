@@ -1,6 +1,8 @@
 # FleetTracker
 
-Live fleet tracking with trip replay, built on an event store.
+[![CI](https://github.com/1COBE1/FleetTracker/actions/workflows/ci.yml/badge.svg)](https://github.com/1COBE1/FleetTracker/actions/workflows/ci.yml)
+
+Live fleet tracking with trip replay, built with event sourcing.
 
 Vehicles send location updates to an ASP.NET Core API. Every update is stored as an event, projected into read models, and pushed to a .NET MAUI app over SignalR. Because the events are kept, any trip can be played back later, second by second.
 
@@ -23,37 +25,49 @@ Vehicles send location updates to an ASP.NET Core API. Every update is stored as
 
 ```mermaid
 flowchart LR
-    App["MAUI app"] -- "HTTP: commands and queries" --> API["ASP.NET Core API"]
-    API -- append --> ES[("Event store<br/>Events table")]
-    ES -- "EventPersisted (MediatR)" --> RM["ReadModelHandler"]
-    ES -- "EventPersisted (MediatR)" --> SR["SignalRHandler"]
-    RM -- update --> Views[("Read models<br/>LiveMapView, TripStatusView...")]
-    Views -- query --> API
+    App["MAUI app"] -- "command" --> S["API and services"]
+    S -- "load, decide" --> A["Trip and Vehicle<br/>aggregates"]
+    A -- "new events" --> ES
+    subgraph TX["One SQL transaction"]
+        ES[("Event store")] -- "ReadModelProjector" --> Views[("Read models")]
+    end
+    ES -- "after commit" --> SR["SignalRHandler"]
     SR -- "live push" --> App
-    ES -- "read stream" --> Replay["Trip replay"]
-    Replay --> App
+    Views -- "queries" --> App
+    ES -- "trip replay" --> App
 ```
 
-1. A command such as "location update" is checked against the trip rules, then appended to the trip's stream as an event.
-2. Once the event is saved, two handlers react: one updates the SQL read models, the other pushes the change to connected apps.
-3. Screens query the read models. Replay skips them and reads the trip's events directly.
+1. **Load.** A request such as "location update" loads the `Trip` by replaying its events.
+2. **Decide.** The `Trip` checks its rules and raises events: the new location, a stop reached, a new ETA.
+3. **Save.** The events and the read models they change are saved in one transaction, so they always agree.
+4. **Tell.** After the commit, SignalR pushes the change to every connected app.
+
+Screens query the read models. Replay reads the trip's events directly.
+
+### Design decisions
+
+- **Version checks instead of locks.** Each event takes the next version number in its stream, and a unique constraint allows each number once. If two requests load the same trip, the second save fails, reloads and decides again.
+- **One trip per vehicle, even under load.** Starting a trip adds an event to both the vehicle's stream and the trip's, or to neither. Of several requests at the same moment, exactly one succeeds.
+- **Read models are disposable.** Everything in them comes from events, so they can be thrown away and rebuilt.
+- **Old events stay readable.** Events are never edited. When their format changes, `EventUpgrader` fills in what older ones lack while they are read.
 
 | Project | Contents |
 |---|---|
-| `FleetTracker.Domain` | Events, the `Location` value object (distance between coordinates), domain exceptions |
-| `Application` | Read model projection and DTOs |
-| `Infrastructure` | SQL event store and Dapper repositories |
-| `API` | Controllers, services, SignalR hub |
+| `FleetTracker.Domain` | `Trip` and `Vehicle` aggregates, events, rules. No dependencies |
+| `Application` | Services that load, change and save aggregates; read model types; interfaces |
+| `Infrastructure` | SQL event store, read model projector, rebuild and queries |
+| `API` | Controllers, SignalR hub, error handling |
 | `MAUI` | The app: MVVM view models, pages, Leaflet maps |
+| `tests` | Unit tests for the rules, integration tests for the API on a real SQL Server |
 | `database` | SQL schema |
 
-**Built with** .NET 10, ASP.NET Core, SignalR, MediatR, Dapper, SQL Server, .NET MAUI, CommunityToolkit.Mvvm and Leaflet with OpenStreetMap.
+**Built with** .NET 10, ASP.NET Core, SignalR, MediatR, Dapper, SQL Server, .NET MAUI, CommunityToolkit.Mvvm, Leaflet with OpenStreetMap, and xUnit.
 
 ## Run it
 
 You need Windows with:
 
-- the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and the MAUI workload (`dotnet workload install maui-windows`)
+- the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and the MAUI workload (`dotnet workload install maui`)
 - SQL Server LocalDB (included with Visual Studio) and `sqlcmd`
 
 Run these from the repository root.
@@ -89,10 +103,28 @@ To use another SQL Server, set the `ConnectionStrings__FleetDb` environment vari
 
 You can also call the API directly with the requests in [`API/API.http`](API/API.http).
 
+## Tests
+
+```powershell
+dotnet test tests/FleetTracker.UnitTests
+dotnet test tests/FleetTracker.IntegrationTests
+```
+
+The integration tests run the real API on a new LocalDB database and drop it afterwards. To use another SQL Server, set `FLEET_TEST_SERVER` to its connection string. GitHub Actions runs both, and builds the Windows app, on every pull request and every push to `master`.
+
+## Rebuild the read models
+
+After changing how a read model is calculated, stop the API and rebuild from the events:
+
+```powershell
+dotnet run --project API -- rebuild-read-models
+```
+
+It runs in one transaction, so if anything fails the current read models stay as they are.
+
 ## Known limits
 
-- Read models are updated in the same request as the event, and can't yet be rebuilt from the event store.
-- The trip rules are checked against the read models, so two requests at exactly the same moment could both pass.
+- A trip is loaded from all of its events on every update. That took about 50 ms after 10,000 updates and 135 ms after 30,000 on a desktop PC; snapshots would keep it constant.
 - The API has no authentication.
-- There are no automated tests in the repository yet.
+- An open trip page shows new distance only when a stop is completed.
 - The app is set up for Android, iOS and macOS too, but has only been tested on Windows.

@@ -21,7 +21,7 @@ CREATE TABLE dbo.Events
 GO
 
 -- ---------------------------------------------------------------------------
--- Read models: written by ReadModelHandler from the events above.
+-- Read models: written by ReadModelProjector from the events above, and can be rebuilt from them.
 -- All dates are UTC.
 -- ---------------------------------------------------------------------------
 IF OBJECT_ID('dbo.LiveMapView') IS NULL

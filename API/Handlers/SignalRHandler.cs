@@ -1,23 +1,24 @@
-﻿using FleetTracker.Application.DTOs;
-using FleetTracker.Domain.Notifications;
+using FleetTracker.API.Hubs;
+using FleetTracker.Application.Abstractions;
+using FleetTracker.Application.DTOs;
+using FleetTracker.Application.Notifications;
 using FleetTracker.Domain.Enums;
 using FleetTracker.Domain.Events;
-using FleetTracker.Infrastructure.Repositories;
-using FleetTracker.API.Hubs;
 using MediatR;
 using Microsoft.AspNetCore.SignalR;
 
 namespace FleetTracker.API.Handlers;
 
+/// <summary>Pushes saved events to every connected app.</summary>
 public class SignalRHandler : INotificationHandler<EventPersisted>
 {
     private readonly IHubContext<FleetHub> _hub;
-    private readonly TripRepository _tripRepo;
+    private readonly IFleetQueries _queries;
 
-    public SignalRHandler(IHubContext<FleetHub> hub, TripRepository tripRepo)
+    public SignalRHandler(IHubContext<FleetHub> hub, IFleetQueries queries)
     {
         _hub = hub;
-        _tripRepo = tripRepo;
+        _queries = queries;
     }
 
     public async Task Handle(EventPersisted notification, CancellationToken ct)
@@ -25,55 +26,42 @@ public class SignalRHandler : INotificationHandler<EventPersisted>
         switch (notification.Event)
         {
             case LocationUpdated e:
-                await _hub.Clients.All.SendAsync("FleetUpdate",
+                await SendAsync("FleetUpdate",
                     new FleetUpdateDto(e.VehicleId, e.Latitude, e.Longitude, e.Speed, e.TripId), ct);
                 break;
 
+            case StopApproached e:
+                await SendAsync("StopApproaching", new StopApproachingDto(e.TripId, e.StopId, e.StopName), ct);
+                break;
+
             case StopCompleted e:
-                await _hub.Clients.All.SendAsync("StopCompleted",
+                await SendAsync("StopCompleted",
                     new StopCompletedDto(e.TripId, e.StopId, e.StopName, e.ArrivedAt), ct);
                 break;
 
             case HarshBrakeReported e:
-                await _hub.Clients.All.SendAsync("SafetyAlert",
+                await SendAsync("SafetyAlert",
                     new SafetyAlertDto(e.TripId, e.VehicleId, e.VehicleName, nameof(AlertType.HarshBrake),
                         e.Latitude, e.Longitude, e.DecelerationG, e.Timestamp.UtcDateTime), ct);
                 break;
 
-            // For trip-level status changes, read the full model from the projection
-            // Safe: ReadModelHandler has already written the row (sequential publish)
             case TripStarted e:
-                var startedTrip = await _tripRepo.GetTripByIdAsync(e.TripId);
-                if (startedTrip != null)
-                    await _hub.Clients.All.SendAsync("TripStatusChanged", (object)MapTripToPayload(startedTrip), ct);
+                await SendTripAsync(e.TripId, ct);
                 break;
 
             case TripEnded e:
-                var endedTrip = await _tripRepo.GetTripByIdAsync(e.TripId);
-                if (endedTrip != null)
-                    await _hub.Clients.All.SendAsync("TripStatusChanged", (object)MapTripToPayload(endedTrip), ct);
+                await SendTripAsync(e.TripId, ct);
                 break;
-
         }
     }
 
-    private static object MapTripToPayload(dynamic t) => new
+    // The read model is already up to date: it is saved together with the event
+    private async Task SendTripAsync(Guid tripId, CancellationToken ct)
     {
-        TripId = (Guid)t.TripId,
-        VehicleId = (Guid)t.VehicleId,
-        VehicleName = (string)t.VehicleName,
-        DriverName = (string)t.DriverName,
-        Status = (string)t.Status,
-        StartedAt = (DateTime)t.StartedAt,
-        EndedAt = t.EndedAt is DateTime eda ? (DateTime?)eda : null,
-        EstimatedArrival = t.EstimatedArrival is DateTime eta ? (DateTime?)eta : null,
-        DistanceTraveled = ToDouble(t.DistanceTraveled),
-        CurrentSpeed = ToDouble(t.CurrentSpeed),
-        StopsTotal = ToInt(t.StopsTotal),
-        StopsCompleted = ToInt(t.StopsCompleted),
-        AlertsCount = ToInt(t.AlertsCount)
-    };
+        if (await _queries.GetTripAsync(tripId) is { } trip)
+            await SendAsync("TripStatusChanged", trip, ct);
+    }
 
-    private static double ToDouble(object v) => v == null || v is DBNull ? 0.0 : Convert.ToDouble(v);
-    private static int ToInt(object v) => v == null || v is DBNull ? 0 : Convert.ToInt32(v);
+    private Task SendAsync(string method, object payload, CancellationToken ct)
+        => _hub.Clients.All.SendAsync(method, payload, ct);
 }

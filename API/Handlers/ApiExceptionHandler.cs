@@ -15,7 +15,7 @@ public class ApiExceptionHandler(IProblemDetailsService problemDetailsService) :
         int? statusCode = exception switch
         {
             EntityNotFoundException => StatusCodes.Status404NotFound,
-            FleetRuleException => StatusCodes.Status409Conflict,
+            FleetRuleException or ConcurrencyException => StatusCodes.Status409Conflict,
             _ => null
         };
 

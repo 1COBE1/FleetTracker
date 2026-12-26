@@ -8,6 +8,12 @@ public record FleetUpdateDto(
     Guid TripId
 );
 
+public record StopApproachingDto(
+    Guid TripId,
+    Guid StopId,
+    string StopName
+);
+
 public record StopCompletedDto(
     Guid TripId,
     Guid StopId,

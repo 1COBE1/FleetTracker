@@ -9,18 +9,17 @@ public record TripStopDto(
     double Longitude
 );
 
-public record TripReplayEventDto(
-    string EventType,
-    DateTimeOffset Timestamp,
-    double? Latitude,
-    double? Longitude,
-    double? Speed,
-    double? Heading,
-    Guid? StopId,
-    string? StopName,
-    int? SequenceNumber,
-    double? DecelerationG
-);
+public record TripReplayEventDto(string EventType, DateTimeOffset Timestamp)
+{
+    public double? Latitude { get; init; }
+    public double? Longitude { get; init; }
+    public double? Speed { get; init; }
+    public double? Heading { get; init; }
+    public Guid? StopId { get; init; }
+    public string? StopName { get; init; }
+    public int? SequenceNumber { get; init; }
+    public double? DecelerationG { get; init; }
+}
 
 public record TripReplayDto(
     Guid TripId,

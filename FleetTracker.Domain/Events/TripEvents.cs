@@ -27,7 +27,6 @@ public record EtaChanged(
     DateTimeOffset NewEta
 ) : DomainEvent;
 
-
 public record HarshBrakeReported(
     Guid TripId,
     Guid VehicleId,
@@ -54,6 +53,14 @@ public record PlannedStop(
     double Latitude,
     double Longitude
 );
+
+public record StopApproached(
+    Guid TripId,
+    Guid StopId,
+    int SequenceNumber,
+    string StopName,
+    DateTimeOffset ApproachedAt
+) : DomainEvent;
 
 public record StopCompleted(
     Guid TripId,

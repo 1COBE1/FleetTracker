@@ -35,7 +35,7 @@ Content-Type: application/json
 POST {{host}}/api/location/harsh-brake
 Content-Type: application/json
 
-{ "tripId": "{{tripId}}", "vehicleId": "{{vehicleId}}", "vehicleName": "SK-1234-AB", "latitude": 41.9990, "longitude": 21.4230, "decelerationG": 0.8 }
+{ "tripId": "{{tripId}}", "vehicleId": "{{vehicleId}}", "latitude": 41.9990, "longitude": 21.4230, "decelerationG": 0.8 }
 
 ### Active trips
 GET {{host}}/api/trips/active
