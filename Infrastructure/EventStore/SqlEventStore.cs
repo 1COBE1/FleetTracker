@@ -1,58 +1,105 @@
-﻿using System.Text.Json;
 using Dapper;
-using FleetTracker.Domain.Notifications;
+using FleetTracker.Application.Abstractions;
+using FleetTracker.Application.Notifications;
+using FleetTracker.Domain.Aggregates;
 using FleetTracker.Domain.Events;
+using FleetTracker.Domain.Exceptions;
+using FleetTracker.Infrastructure.ReadModels;
 using MediatR;
 using Microsoft.Data.SqlClient;
 
 namespace FleetTracker.Infrastructure.EventStore;
 
-public class SqlEventStore
+public class SqlEventStore(string connectionString, ReadModelProjector projector, IPublisher publisher) : IEventStore
 {
-    private readonly string _connectionString;
-    private readonly IPublisher _publisher;
-
-    public SqlEventStore(string connectionString, IPublisher publisher)
+    public async Task<T?> LoadAsync<T>(string streamId) where T : AggregateRoot, new()
     {
-        _connectionString = connectionString;
-        _publisher = publisher;
+        var events = await ReadAsync(streamId);
+        if (events.Count == 0) return null;
+
+        var aggregate = new T();
+        foreach (var stored in events)
+            aggregate.Replay(stored.Event, stored.Version);
+
+        return aggregate;
     }
 
-    public async Task AppendAsync(string streamId, DomainEvent @event)
+    public async Task<IReadOnlyList<DomainEvent>> ReadStreamAsync(string streamId)
+        => (await ReadAsync(streamId)).Select(e => e.Event).ToList();
+
+    public async Task SaveAsync(params AggregateRoot[] aggregates)
     {
-        using var connection = new SqlConnection(_connectionString);
+        var events = aggregates.SelectMany(a => a.NewEvents).ToList();
 
-        // MAX instead of COUNT — correct even with version gaps
-        var version = await connection.ExecuteScalarAsync<int>(@"
-            SELECT ISNULL(MAX(Version), 0) FROM Events WHERE StreamId = @StreamId",
-            new { StreamId = streamId }) + 1;
+        await using var connection = new SqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync();
 
-        await connection.ExecuteAsync(@"
-            INSERT INTO Events (StreamId, EventType, EventData, Version)
-            VALUES (@StreamId, @EventType, @EventData, @Version)",
-            new
+        // Events and read models commit together, so they can never disagree
+        foreach (var aggregate in aggregates)
+        {
+            var version = aggregate.StoredVersion;
+            foreach (var @event in aggregate.NewEvents)
             {
-                StreamId = streamId,
-                EventType = @event.GetType().Name,
-                // Serialize with runtime type so derived record fields are preserved
-                EventData = JsonSerializer.Serialize(@event, @event.GetType()),
-                Version = version
-            });
+                var stored = await AppendAsync(aggregate.StreamId, ++version, @event, transaction);
+                await projector.ApplyAsync(stored, transaction);
+            }
+        }
 
-        // Only fires AFTER the INSERT succeeds — this is the guarantee
-        await _publisher.Publish(new EventPersisted(@event));
+        await transaction.CommitAsync();
+
+        foreach (var aggregate in aggregates)
+            aggregate.MarkSaved();
+
+        foreach (var @event in events)
+            await publisher.Publish(new EventPersisted(@event));
     }
 
-    public async Task<List<(string EventType, string EventData)>> ReadStreamAsync(string streamId)
+    /// <summary>
+    /// The version check: the event must be the next one after the version we loaded. If another
+    /// request got there first, that version exists and UQ_Events_Stream_Version rejects ours.
+    /// </summary>
+    private static async Task<StoredEvent> AppendAsync(
+        string streamId, int version, DomainEvent @event, SqlTransaction transaction)
     {
-        using var connection = new SqlConnection(_connectionString);
-        var rows = await connection.QueryAsync(@"
-            SELECT EventType, EventData
+        var (eventType, eventData) = EventSerializer.Serialize(@event);
+
+        try
+        {
+            var recordedAt = await transaction.Connection.ExecuteScalarAsync<DateTime>(@"
+                INSERT INTO Events (StreamId, EventType, EventData, Version)
+                OUTPUT inserted.Timestamp
+                VALUES (@StreamId, @EventType, @EventData, @Version)",
+                new { StreamId = streamId, EventType = eventType, EventData = eventData, Version = version },
+                transaction);
+
+            return new StoredEvent(streamId, version, recordedAt, @event);
+        }
+        catch (SqlException ex) when (ex.Number is 2601 or 2627)   // unique index or constraint
+        {
+            throw new ConcurrencyException(streamId, ex);
+        }
+    }
+
+    private async Task<List<StoredEvent>> ReadAsync(string streamId)
+    {
+        await using var connection = new SqlConnection(connectionString);
+        var rows = await connection.QueryAsync<EventRow>(@"
+            SELECT Id, StreamId, Version, EventType, EventData, Timestamp
             FROM Events
             WHERE StreamId = @StreamId
             ORDER BY Version",
             new { StreamId = streamId });
 
-        return rows.Select(r => ((string)r.EventType, (string)r.EventData)).ToList();
+        var upgrader = new EventUpgrader();
+        return rows.Select(row => row.ToStoredEvent(upgrader)).ToList();
     }
+}
+
+/// <summary>A row of the Events table.</summary>
+internal record EventRow(
+    long Id, string StreamId, int Version, string EventType, string EventData, DateTime Timestamp)
+{
+    public StoredEvent ToStoredEvent(EventUpgrader upgrader)
+        => new(StreamId, Version, Timestamp, upgrader.Upgrade(EventSerializer.Deserialize(EventType, EventData)));
 }

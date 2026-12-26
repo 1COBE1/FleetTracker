@@ -1,5 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
-using FleetTracker.API.Services;
+using FleetTracker.Application.Services;
 
 namespace FleetTracker.API.Controllers;
 
@@ -34,7 +34,6 @@ public class LocationController : ControllerBase
         await _locationService.ReportHarshBrakeAsync(
             request.TripId,
             request.VehicleId,
-            request.VehicleName,
             request.Latitude,
             request.Longitude,
             request.DecelerationG);
@@ -55,7 +54,6 @@ public record UpdateLocationRequest(
 public record HarshBrakeRequest(
     Guid TripId,
     Guid VehicleId,
-    string VehicleName,
     double Latitude,
     double Longitude,
     double DecelerationG

@@ -1,13 +1,10 @@
-using MAUI.Models;
 using MAUI.ViewModels;
-using System.Globalization;
 
 namespace MAUI.Views;
 
 public partial class SimulatorPage : ContentPage
 {
     private readonly SimulatorViewModel _vm;
-    private bool _mapReady = false;
 
     public SimulatorPage(SimulatorViewModel vm)
     {
@@ -15,8 +12,10 @@ public partial class SimulatorPage : ContentPage
         _vm = vm;
         BindingContext = vm;
 
-        _vm.OnPositionChanged += OnPositionChanged;
-        SimMapWebView.Navigated += (s, e) => _mapReady = true;
+        SimMap.Ready += ShowTrip;
+        _vm.OnStopsLoaded += ShowTrip;
+        _vm.OnStopReached += () => SimMap.UpdateTrip(_vm.ForMap!);
+        _vm.OnPositionChanged += SimMap.Move;
     }
 
     protected override async void OnAppearing()
@@ -25,20 +24,8 @@ public partial class SimulatorPage : ContentPage
         await _vm.LoadTripsAsync();
     }
 
-    private void OnPositionChanged(SimulatorWaypoint waypoint)
+    private void ShowTrip()
     {
-        if (!_mapReady) return;
-
-        var lat = waypoint.Latitude.ToString(CultureInfo.InvariantCulture);
-        var lng = waypoint.Longitude.ToString(CultureInfo.InvariantCulture);
-        var name = (_vm.SelectedTrip?.VehicleName ?? "Vehicle").Replace("'", "\\'");
-        var speed = waypoint.Speed.ToString(CultureInfo.InvariantCulture);
-        var id = _vm.SelectedTrip?.VehicleId.ToString() ?? "";
-
-        MainThread.BeginInvokeOnMainThread(() =>
-        {
-            var js = $"updateVehicle('{id}', {lat}, {lng}, '{name}', {speed});";
-            SimMapWebView.EvaluateJavaScriptAsync(js);
-        });
+        if (_vm.ForMap is { } trip) SimMap.ShowTrip(trip, [], fit: true);
     }
 }

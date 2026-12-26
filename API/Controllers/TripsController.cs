@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
-using FleetTracker.API.Services;
+using FleetTracker.Application.Abstractions;
+using FleetTracker.Application.Services;
 using FleetTracker.Domain.Events;
 
 namespace FleetTracker.API.Controllers;
@@ -9,30 +10,32 @@ namespace FleetTracker.API.Controllers;
 public class TripsController : ControllerBase
 {
     private readonly TripService _tripService;
+    private readonly IFleetQueries _queries;
 
-    public TripsController(TripService tripService)
+    public TripsController(TripService tripService, IFleetQueries queries)
     {
         _tripService = tripService;
+        _queries = queries;
     }
 
     [HttpGet("active")]
     public async Task<IActionResult> GetActiveTrips()
     {
-        var trips = await _tripService.GetActiveTripsAsync();
+        var trips = await _queries.GetActiveTripsAsync();
         return Ok(trips);
     }
 
     [HttpGet("completed")]
     public async Task<IActionResult> GetCompletedTrips()
     {
-        var trips = await _tripService.GetCompletedTripsAsync();
+        var trips = await _queries.GetCompletedTripsAsync();
         return Ok(trips);
     }
 
     [HttpGet("{tripId}")]
     public async Task<IActionResult> GetTrip(Guid tripId)
     {
-        var trip = await _tripService.GetTripByIdAsync(tripId);
+        var trip = await _queries.GetTripAsync(tripId);
         if (trip == null) return NotFound();
         return Ok(trip);
     }
@@ -40,15 +43,14 @@ public class TripsController : ControllerBase
     [HttpGet("{tripId}/stops")]
     public async Task<IActionResult> GetStops(Guid tripId)
     {
-        var stops = await _tripService.GetStopsByTripIdAsync(tripId);
+        var stops = await _queries.GetStopsAsync(tripId);
         return Ok(stops);
     }
 
-    // Fix #1: this endpoint was missing — MAUI AlertService called it but got 404
     [HttpGet("{tripId}/alerts")]
     public async Task<IActionResult> GetAlerts(Guid tripId)
     {
-        var alerts = await _tripService.GetAlertsByTripIdAsync(tripId);
+        var alerts = await _queries.GetAlertsAsync(tripId);
         return Ok(alerts);
     }
 

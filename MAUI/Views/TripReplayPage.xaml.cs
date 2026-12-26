@@ -7,7 +7,6 @@ namespace MAUI.Views;
 public partial class TripReplayPage : ContentPage, IQueryAttributable
 {
     private readonly TripReplayViewModel _vm;
-    private bool _mapReady;
 
     // Slider coordination flags
     private bool _updatingSlider;   // true while we push a programmatic value → suppresses ValueChanged
@@ -20,25 +19,18 @@ public partial class TripReplayPage : ContentPage, IQueryAttributable
         _vm = vm;
         BindingContext = vm;
 
-        _vm.OnVehicleUpdated += OnVehicleUpdated;
-        _vm.OnStopStatusChanged += OnStopStatusChanged;
-        _vm.OnStopsLoaded += OnStopsLoaded;
-        _vm.OnSeekRoute += OnSeekRoute;
+        ReplayMap.Ready += () => _vm.ShowMoment(fit: true);
+        _vm.OnShowMoment += ReplayMap.ShowTrip;
+        _vm.OnVehicleMoved += ReplayMap.Move;
+        _vm.OnTripUpdated += ReplayMap.UpdateTrip;
         _vm.OnLogScrollRequested += OnLogScrollRequested;
         _vm.PropertyChanged += OnVmPropertyChanged;
-
-        ReplayMapWebView.Navigated += (s, e) =>
-        {
-            _mapReady = true;
-            if (_vm.ReplayData?.PlannedStops is { Count: > 0 } stops)
-                OnStopsLoaded(stops);
-        };
     }
 
     public async void ApplyQueryAttributes(IDictionary<string, object> query)
     {
         if (query.TryGetValue("tripId", out var value) && Guid.TryParse(value?.ToString(), out var tripId))
-            await _vm.LoadAsync(tripId);
+            await _vm.LoadTripAsync(tripId);
     }
 
     // ──── Slider coordination ────────────────────────────────────────────
@@ -59,7 +51,7 @@ public partial class TripReplayPage : ContentPage, IQueryAttributable
     }
 
     // User starts dragging the thumb — pause and remember state
-    private void OnSliderDragStarted(object sender, EventArgs e)
+    private void OnSliderDragStarted(object? sender, EventArgs e)
     {
         _dragActive = true;
         _wasPlaying = _vm.IsPlaying;
@@ -67,7 +59,7 @@ public partial class TripReplayPage : ContentPage, IQueryAttributable
     }
 
     // User releases the thumb after a drag
-    private async void OnSliderDragCompleted(object sender, EventArgs e)
+    private async void OnSliderDragCompleted(object? sender, EventArgs e)
     {
         _dragActive = false;
         await SeekAndResumeAsync(ReplaySlider.Value);
@@ -76,7 +68,7 @@ public partial class TripReplayPage : ContentPage, IQueryAttributable
     // Fires for every value change — both programmatic and user-initiated.
     // Catches plain clicks on the track where DragStarted/DragCompleted may
     // never fire (Windows MAUI behaviour).
-    private async void OnSliderValueChanged(object sender, ValueChangedEventArgs e)
+    private async void OnSliderValueChanged(object? sender, ValueChangedEventArgs e)
     {
         // Ignore programmatic updates and changes during a drag (DragCompleted handles those)
         if (_updatingSlider || _dragActive) return;
@@ -89,7 +81,7 @@ public partial class TripReplayPage : ContentPage, IQueryAttributable
 
     private async Task SeekAndResumeAsync(double value)
     {
-        await _vm.SeekToAsync(value);
+        _vm.SeekTo(value);
 
         // Push the seeked value to the slider so it stays in sync
         _updatingSlider = true;
@@ -100,55 +92,7 @@ public partial class TripReplayPage : ContentPage, IQueryAttributable
             await _vm.PlayAsync();
     }
 
-    // ──── Map callbacks ──────────────────────────────────────────────────
-
-    private void OnVehicleUpdated(double lat, double lng)
-    {
-        if (!_mapReady) return;
-        MainThread.BeginInvokeOnMainThread(() =>
-        {
-            var ic = System.Globalization.CultureInfo.InvariantCulture;
-            ReplayMapWebView.EvaluateJavaScriptAsync(
-                $"updateVehicle({lat.ToString(ic)}, {lng.ToString(ic)});");
-        });
-    }
-
-    private void OnStopStatusChanged(Guid stopId, string status)
-    {
-        if (!_mapReady) return;
-        MainThread.BeginInvokeOnMainThread(() =>
-            ReplayMapWebView.EvaluateJavaScriptAsync($"updateStopStatus('{stopId}', '{status}');"));
-    }
-
-    private void OnStopsLoaded(IEnumerable<TripReplayStopModel> stops)
-    {
-        if (!_mapReady) return;
-        MainThread.BeginInvokeOnMainThread(() =>
-        {
-            var ic = System.Globalization.CultureInfo.InvariantCulture;
-            foreach (var stop in stops)
-            {
-                var lat = stop.Latitude.ToString(ic);
-                var lng = stop.Longitude.ToString(ic);
-                var name = stop.Name.Replace("'", "\\'");
-                ReplayMapWebView.EvaluateJavaScriptAsync(
-                    $"addStop('{stop.StopId}', {lat}, {lng}, '{name}', 'Pending');");
-            }
-            ReplayMapWebView.EvaluateJavaScriptAsync("fitToStops();");
-        });
-    }
-
-    private void OnSeekRoute(List<(double Lat, double Lng)> points)
-    {
-        if (!_mapReady) return;
-        MainThread.BeginInvokeOnMainThread(() =>
-        {
-            var ic = System.Globalization.CultureInfo.InvariantCulture;
-            var pointsJson = "[" + string.Join(",",
-                points.Select(p => $"[{p.Lat.ToString(ic)},{p.Lng.ToString(ic)}]")) + "]";
-            ReplayMapWebView.EvaluateJavaScriptAsync($"clearAll(); seekRoute({pointsJson});");
-        });
-    }
+    // ──── Event log ──────────────────────────────────────────────────────
 
     private void OnLogScrollRequested(ReplayEventLogItem item)
     {
@@ -162,17 +106,9 @@ public partial class TripReplayPage : ContentPage, IQueryAttributable
         });
     }
 
-    // ──── Cleanup ────────────────────────────────────────────────────────
-
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
         _vm.Pause();
-        _vm.OnVehicleUpdated -= OnVehicleUpdated;
-        _vm.OnStopStatusChanged -= OnStopStatusChanged;
-        _vm.OnStopsLoaded -= OnStopsLoaded;
-        _vm.OnSeekRoute -= OnSeekRoute;
-        _vm.OnLogScrollRequested -= OnLogScrollRequested;
-        _vm.PropertyChanged -= OnVmPropertyChanged;
     }
 }

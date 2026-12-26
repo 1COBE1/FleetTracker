@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
-using FleetTracker.API.Services;
+using FleetTracker.Application.Abstractions;
+using FleetTracker.Application.Services;
 
 namespace FleetTracker.API.Controllers;
 
@@ -8,16 +9,18 @@ namespace FleetTracker.API.Controllers;
 public class VehiclesController : ControllerBase
 {
     private readonly VehicleService _vehicleService;
+    private readonly IFleetQueries _queries;
 
-    public VehiclesController(VehicleService vehicleService)
+    public VehiclesController(VehicleService vehicleService, IFleetQueries queries)
     {
         _vehicleService = vehicleService;
+        _queries = queries;
     }
 
     [HttpGet]
     public async Task<IActionResult> GetAll()
     {
-        var vehicles = await _vehicleService.GetAllVehiclesAsync();
+        var vehicles = await _queries.GetVehiclesAsync();
         return Ok(vehicles);
     }
 
@@ -26,8 +29,6 @@ public class VehiclesController : ControllerBase
     {
         var vehicleId = await _vehicleService.RegisterVehicleAsync(request.LicensePlate, request.Model);
         return Ok(new { vehicleId });
-
-
     }
 }
 

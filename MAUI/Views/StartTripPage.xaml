@@ -3,71 +3,80 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:MAUI.ViewModels"
              xmlns:models="clr-namespace:MAUI.Models"
+             xmlns:controls="clr-namespace:MAUI.Controls"
              x:Class="MAUI.Views.StartTripPage"
              x:DataType="vm:StartTripViewModel"
              Title="Start Trip">
 
     <ScrollView>
-        <VerticalStackLayout Padding="0,16" Spacing="16">
+        <Grid Padding="16">
+            <Border Style="{StaticResource Card}" Padding="20" MaximumWidthRequest="600" VerticalOptions="Start">
+                <VerticalStackLayout Spacing="20">
 
-            <!-- Vehicle -->
-            <Label Text="Vehicle" Style="{StaticResource SectionHeaderLabelStyle}" FontSize="14"/>
-            <Border Style="{StaticResource FieldContainerStyle}">
-                <Picker ItemsSource="{Binding Vehicles}"
-                        SelectedItem="{Binding SelectedVehicle}"
-                        ItemDisplayBinding="{Binding VehicleName}"
-                        Title="Select a vehicle"/>
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Vehicle" Style="{StaticResource Name}"/>
+                        <controls:Field>
+                            <Picker ItemsSource="{Binding Vehicles}"
+                                    SelectedItem="{Binding SelectedVehicle}"
+                                    ItemDisplayBinding="{Binding VehicleName, x:DataType=models:VehicleModel}"
+                                    Title="Select a vehicle"/>
+                        </controls:Field>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Driver name" Style="{StaticResource Name}"/>
+                        <controls:Field>
+                            <Entry Placeholder="Enter driver name" Text="{Binding DriverName}"/>
+                        </controls:Field>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Stops" Style="{StaticResource Name}"/>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <controls:Field>
+                                <Entry Placeholder="Stop name (e.g. Warehouse A)" Text="{Binding NewStopName}"/>
+                            </controls:Field>
+                            <Button Grid.Column="1"
+                                    Text="Pick on Map"
+                                    Style="{StaticResource Secondary}"
+                                    Command="{Binding PickStopLocationCommand}"/>
+                        </Grid>
+
+                        <!-- The stops so far, in the order they will be visited -->
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Stops}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="models:StopInputModel">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="0,10,0,0">
+                                        <controls:StopMark Number="{Binding Number}"/>
+                                        <VerticalStackLayout Grid.Column="1" Spacing="1" Margin="0,3,0,0">
+                                            <Label Text="{Binding Name}" Style="{StaticResource Name}"/>
+                                            <Label Text="{Binding Address}" Style="{StaticResource Meta}"/>
+                                        </VerticalStackLayout>
+                                        <ImageButton Grid.Column="2"
+                                                     Source="close.png"
+                                                     SemanticProperties.Description="Remove this stop"
+                                                     WidthRequest="36" HeightRequest="36" Padding="8"
+                                                     VerticalOptions="Start"
+                                                     CommandParameter="{Binding .}"
+                                                     Command="{Binding Source={RelativeSource AncestorType={x:Type vm:StartTripViewModel}}, Path=RemoveStopCommand, x:DataType=vm:StartTripViewModel}"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+
+                    <Button Text="Start Trip" Command="{Binding StartTripCommand}"/>
+
+                    <Label Text="{Binding Message}" Style="{StaticResource Meta}" LineBreakMode="WordWrap">
+                        <Label.Triggers>
+                            <DataTrigger TargetType="Label" Binding="{Binding Message}" Value="">
+                                <Setter Property="IsVisible" Value="False"/>
+                            </DataTrigger>
+                        </Label.Triggers>
+                    </Label>
+                    <ActivityIndicator IsRunning="{Binding IsLoading}" IsVisible="{Binding IsLoading}"/>
+                </VerticalStackLayout>
             </Border>
-
-            <!-- Driver -->
-            <Label Text="Driver name" Style="{StaticResource SectionHeaderLabelStyle}" FontSize="14"/>
-            <Border Style="{StaticResource FieldContainerStyle}">
-                <Entry Placeholder="Enter driver name"
-                       Text="{Binding DriverName}"/>
-            </Border>
-
-            <!-- Stop input -->
-            <Label Text="Stops" Style="{StaticResource SectionHeaderLabelStyle}" FontSize="14"/>
-            <Grid ColumnDefinitions="*, Auto" ColumnSpacing="8">
-                <Border Grid.Column="0" Style="{StaticResource FieldContainerStyle}">
-                    <Entry Placeholder="Stop name (e.g. Warehouse A)"
-                           Text="{Binding NewStopName}"/>
-                </Border>
-                <Button Grid.Column="1"
-                        Text="Pick on Map"
-                        Style="{StaticResource SecondaryButtonStyle}"
-                        Command="{Binding PickStopLocationCommand}"/>
-            </Grid>
-
-            <!-- Added stops list -->
-            <CollectionView ItemsSource="{Binding Stops}" SelectionMode="None">
-                <CollectionView.ItemTemplate>
-                    <DataTemplate x:DataType="models:StopInputModel">
-                        <Border Style="{StaticResource CardStyle}" Margin="0,8" Padding="14">
-                            <Grid ColumnDefinitions="*, Auto">
-                                <VerticalStackLayout Grid.Column="0" Spacing="2">
-                                    <Label Text="{Binding Name}" Style="{StaticResource CardTitleLabelStyle}" FontSize="15"/>
-                                    <Label Text="{Binding Address}" Style="{StaticResource MetaLabelStyle}"/>
-                                </VerticalStackLayout>
-                                <Button Grid.Column="1"
-                                        Text="✕"
-                                        Style="{StaticResource SecondaryButtonStyle}"
-                                        Padding="10,6"
-                                        CommandParameter="{Binding .}"
-                                        Command="{Binding Source={RelativeSource AncestorType={x:Type vm:StartTripViewModel}}, Path=RemoveStopCommand}"/>
-                            </Grid>
-                        </Border>
-                    </DataTemplate>
-                </CollectionView.ItemTemplate>
-            </CollectionView>
-
-            <Button Text="Start Trip"
-                    Command="{Binding StartTripCommand}"/>
-
-            <ActivityIndicator IsRunning="{Binding IsLoading}"
-                               IsVisible="{Binding IsLoading}"
-                               HorizontalOptions="Center"/>
-
-        </VerticalStackLayout>
+        </Grid>
     </ScrollView>
 </ContentPage>

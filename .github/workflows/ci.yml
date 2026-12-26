@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: API and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      sql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_SA_PASSWORD: Ci-only-Passw0rd    # this server only lives as long as the job
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Ci-only-Passw0rd -Q 'SELECT 1'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      FLEET_TEST_SERVER: Server=localhost,1433;User Id=sa;Password=Ci-only-Passw0rd;TrustServerCertificate=True
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Unit tests
+        run: dotnet test tests/FleetTracker.UnitTests -c Release
+
+      - name: Integration tests
+        run: dotnet test tests/FleetTracker.IntegrationTests -c Release
+
+  app:
+    name: Windows app
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install the MAUI workload
+        run: dotnet workload install maui-windows
+
+      # Release also compiles every page's XAML, which a Debug build doesn't check.
+      # Only the Windows target, so the Android and iOS workloads aren't needed.
+      - name: Build
+        run: dotnet build MAUI -c Release -p:TargetFrameworks=net10.0-windows10.0.19041.0

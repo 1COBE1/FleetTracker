@@ -1,38 +1,20 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MAUI.Models;
 using MAUI.Services;
-using System.Collections.ObjectModel;
 
 namespace MAUI.ViewModels;
 
-public partial class TripHistoryViewModel : ObservableObject
+public partial class TripHistoryViewModel(TripService tripService) : PageViewModel
 {
-    private readonly TripService _tripService;
-
     [ObservableProperty]
-    private ObservableCollection<TripModel> completedTrips = new();
-
-    [ObservableProperty]
-    private bool isLoading;
-
-    public TripHistoryViewModel(TripService tripService)
-    {
-        _tripService = tripService;
-    }
+    public partial ObservableCollection<TripModel> CompletedTrips { get; set; } = [];
 
     [RelayCommand]
-    public async Task LoadTripsAsync()
+    public Task LoadTripsAsync() => LoadAsync(async () =>
     {
-        IsLoading = true;
-        try
-        {
-            var result = await _tripService.GetCompletedTripsAsync();
-            CompletedTrips = new ObservableCollection<TripModel>(result);
-        }
-        finally
-        {
-            IsLoading = false;
-        }
-    }
+        CompletedTrips = new(await tripService.GetCompletedTripsAsync());
+        if (CompletedTrips.Count == 0) Message = "No finished trips yet. They appear here, ready to be replayed.";
+    });
 }

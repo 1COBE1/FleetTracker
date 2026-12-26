@@ -19,9 +19,14 @@ public static class MauiProgram
             .UseMauiCommunityToolkit()
             .ConfigureFonts(fonts =>
             {
-                fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
-                fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
+                fonts.AddFont("Overpass-Regular.ttf", "Overpass");
+                fonts.AddFont("Overpass-SemiBold.ttf", "OverpassSemiBold");
+                fonts.AddFont("Overpass-Bold.ttf", "OverpassBold");
             });
+
+#if WINDOWS
+        WinUI.ShellTabs.SelectOnlyTheOpenOne();
+#endif
 
         // Backend URL - change this to your machine's IP when testing on device
         var backendUrl = "http://localhost:5108";
@@ -34,6 +39,9 @@ public static class MauiProgram
             client.BaseAddress = new Uri(backendUrl));
 
         builder.Services.AddHttpClient<AlertService>(client =>
+            client.BaseAddress = new Uri(backendUrl));
+
+        builder.Services.AddHttpClient<DashboardService>(client =>
             client.BaseAddress = new Uri(backendUrl));
 
         builder.Services.AddSingleton(new FleetSignalRService($"{backendUrl}/fleetHub"));
@@ -68,7 +76,6 @@ public static class MauiProgram
         builder.Services.AddSingleton<SimulatorService>();
         builder.Services.AddTransient<SimulatorViewModel>();
         builder.Services.AddTransient<SimulatorPage>();
-
 
 #if DEBUG
         builder.Logging.AddDebug();

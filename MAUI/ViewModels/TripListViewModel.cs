@@ -1,21 +1,18 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MAUI.Models;
 using MAUI.Services;
-using System.Collections.ObjectModel;
 
 namespace MAUI.ViewModels;
 
-public partial class TripListViewModel : ObservableObject, IDisposable
+public partial class TripListViewModel : PageViewModel, IDisposable
 {
     private readonly TripService _tripService;
     private readonly FleetSignalRService _signalR;
 
     [ObservableProperty]
-    private ObservableCollection<TripModel> activeTrips = new();
-
-    [ObservableProperty]
-    private bool isLoading;
+    public partial ObservableCollection<TripModel> ActiveTrips { get; set; } = [];
 
     public TripListViewModel(TripService tripService, FleetSignalRService signalR)
     {
@@ -26,39 +23,20 @@ public partial class TripListViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    public async Task LoadTripsAsync()
+    public Task LoadTripsAsync() => LoadAsync(async () =>
     {
-        IsLoading = true;
-        try
-        {
-            var result = await _tripService.GetActiveTripsAsync();
-            ActiveTrips = new ObservableCollection<TripModel>(result);
-            await _signalR.ConnectAsync();
-        }
-        finally
-        {
-            IsLoading = false;
-        }
-    }
+        ActiveTrips = new(await _tripService.GetActiveTripsAsync());
+        if (ActiveTrips.Count == 0) Message = "Nobody is on the road. Start a trip to see it here.";
+        await _signalR.ConnectAsync();
+    });
 
-    private void OnTripStatusChanged(TripModel trip)
+    private void OnTripStatusChanged(TripModel trip) => MainThread.BeginInvokeOnMainThread(() =>
     {
-        MainThread.BeginInvokeOnMainThread(() =>
-        {
-            var existing = ActiveTrips.FirstOrDefault(t => t.TripId == trip.TripId);
-            if (existing is not null)
-            {
-                var index = ActiveTrips.IndexOf(existing);
-                ActiveTrips[index] = trip;
-            }
-            else
-            {
-                ActiveTrips.Add(trip);
-            }
-        });
-    }
-    public void Dispose()
-    {
-        _signalR.OnTripStatusChanged -= OnTripStatusChanged;
-    }
+        var existing = ActiveTrips.FirstOrDefault(t => t.TripId == trip.TripId);
+        if (existing is not null) ActiveTrips[ActiveTrips.IndexOf(existing)] = trip;
+        else ActiveTrips.Add(trip);
+        Message = string.Empty;
+    });
+
+    public void Dispose() => _signalR.OnTripStatusChanged -= OnTripStatusChanged;
 }

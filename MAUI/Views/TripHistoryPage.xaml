@@ -3,92 +3,45 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:MAUI.ViewModels"
              xmlns:models="clr-namespace:MAUI.Models"
+             xmlns:controls="clr-namespace:MAUI.Controls"
              x:Class="MAUI.Views.TripHistoryPage"
              x:DataType="vm:TripHistoryViewModel"
              Title="Trip History">
 
-    <Grid RowDefinitions="*, Auto">
+    <Grid Padding="8,8,8,0">
 
-        <CollectionView Grid.Row="0"
-                        ItemsSource="{Binding CompletedTrips}"
-                        x:Name="TripList">
-            <CollectionView.EmptyView>
-                <VerticalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Spacing="8">
-                    <Label Text="No completed trips yet"
-                           FontSize="16"
-                           TextColor="Gray"
-                           HorizontalOptions="Center"/>
-                </VerticalStackLayout>
-            </CollectionView.EmptyView>
-            <CollectionView.ItemTemplate>
+        <controls:CardGrid ItemsSource="{Binding CompletedTrips}" SelectionMode="None">
+            <controls:CardGrid.ItemTemplate>
                 <DataTemplate x:DataType="models:TripModel">
-                    <Border Style="{StaticResource CardStyle}" Margin="0,8">
-                        <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="8">
+                    <Border Style="{StaticResource Card}">
+                        <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="12" ColumnDefinitions="*,Auto">
 
-                            <VerticalStackLayout Grid.Row="0" Grid.Column="0" Spacing="2">
-                                <Label Text="{Binding VehicleName}"
-                                       Style="{StaticResource CardTitleLabelStyle}"/>
-                                <Label Text="{Binding DriverName}"
-                                       Style="{StaticResource MetaLabelStyle}"/>
+                            <VerticalStackLayout Spacing="6">
+                                <controls:PlateView Text="{Binding VehicleName}"/>
+                                <Label Text="{Binding DriverName}" Style="{StaticResource Meta}"/>
                             </VerticalStackLayout>
+                            <Label Grid.Column="1" Text="{Binding StatusText}" Style="{StaticResource Name}"/>
 
-                            <Border Grid.Row="0" Grid.Column="1"
-                                    Style="{StaticResource StatusPillStyle}"
-                                    HorizontalOptions="End"
-                                    BackgroundColor="{StaticResource SuccessBackground}">
-                                <Label Text="{Binding Status}"
-                                       Style="{StaticResource StatusPillLabelStyle}"
-                                       TextColor="{StaticResource Success}"/>
-                            </Border>
+                            <Label Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding PeriodText}" Style="{StaticResource Meta}"/>
 
-                            <Grid Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
-                                  ColumnDefinitions="*,*,Auto"
-                                  ColumnSpacing="12">
-                                <VerticalStackLayout Grid.Column="0" Spacing="2">
-                                    <Label Text="Distance" Style="{StaticResource MetaLabelStyle}"/>
-                                    <Label Text="{Binding DistanceTraveled, StringFormat='{0:F1} km'}"
-                                           FontAttributes="Bold"/>
-                                </VerticalStackLayout>
-                                <VerticalStackLayout Grid.Column="1" Spacing="2">
-                                    <Label Text="Stops" Style="{StaticResource MetaLabelStyle}"/>
-                                    <Label Text="{Binding StopsCompleted, StringFormat='{0}'}"
-                                           FontAttributes="Bold"/>
-                                </VerticalStackLayout>
-                                <VerticalStackLayout Grid.Column="2" Spacing="2" HorizontalOptions="End">
-                                    <Label Text="Alerts" Style="{StaticResource MetaLabelStyle}" HorizontalOptions="End"/>
-                                    <Label Text="{Binding AlertsCount, StringFormat='{0}'}"
-                                           FontAttributes="Bold"
-                                           HorizontalOptions="End"/>
-                                </VerticalStackLayout>
-                            </Grid>
-
-                            <Grid Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2"
-                                  ColumnDefinitions="*,Auto"
-                                  Margin="0,2,0,0">
-                                <Label Grid.Column="0"
-                                       Text="{Binding EndedAt, StringFormat='Ended {0:MMM dd · HH:mm}'}"
-                                       Style="{StaticResource MetaLabelStyle}"
-                                       VerticalOptions="Center"/>
-                                <Button Grid.Column="1"
+                            <Grid Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="*,*,*,Auto" ColumnSpacing="12">
+                                <controls:Figure Caption="Driven" Value="{Binding DistanceTraveled, StringFormat='{0:F1}'}" Unit="km"/>
+                                <controls:Figure Grid.Column="1" Caption="Stops" Value="{Binding StopsText}"/>
+                                <controls:Figure Grid.Column="2" Caption="Alerts" Value="{Binding AlertsCount, StringFormat='{0}'}"/>
+                                <Button Grid.Column="3"
                                         Text="Replay"
-                                        Style="{StaticResource SecondaryButtonStyle}"
-                                        Padding="14,8"
-                                        CornerRadius="999"
+                                        Style="{StaticResource Secondary}"
+                                        VerticalOptions="End"
                                         CommandParameter="{Binding TripId}"
                                         Clicked="OnReplayClicked"/>
                             </Grid>
-
                         </Grid>
                     </Border>
                 </DataTemplate>
-            </CollectionView.ItemTemplate>
-        </CollectionView>
+            </controls:CardGrid.ItemTemplate>
+        </controls:CardGrid>
 
-        <ActivityIndicator Grid.Row="0"
-                           IsRunning="{Binding IsLoading}"
-                           IsVisible="{Binding IsLoading}"
-                           HorizontalOptions="Center"
-                           VerticalOptions="Center"/>
-
+        <Label Text="{Binding Message}" Style="{StaticResource Message}"/>
+        <ActivityIndicator IsRunning="{Binding IsLoading}" IsVisible="{Binding IsLoading}"/>
     </Grid>
 </ContentPage>

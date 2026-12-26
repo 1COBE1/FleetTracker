@@ -2,6 +2,8 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:MAUI.ViewModels"
+             xmlns:controls="clr-namespace:MAUI.Controls"
+             xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
              x:Class="MAUI.Views.MainPage"
              x:DataType="vm:FleetMapViewModel"
              Title="Fleet Map">
@@ -10,16 +12,84 @@
         <ToolbarItem Text="Trips"
                      Priority="0"
                      Order="Primary"
-                     Command="{Binding NavigateToTripsCommand}" />
+                     Command="{Binding NavigateToTripsCommand}"/>
     </ContentPage.ToolbarItems>
 
-    <Grid>
-        <WebView x:Name="FleetMapWebView"
-                 Source="map.html"/>
+    <ContentPage.Resources>
+        <toolkit:IsNotNullConverter x:Key="IsNotNull"/>
+    </ContentPage.Resources>
 
-        <ActivityIndicator IsRunning="{Binding IsLoading}"
-                           IsVisible="{Binding IsLoading}"
-                           HorizontalOptions="Center"
-                           VerticalOptions="Center"/>
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- Today, on the sign -->
+        <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*"
+              ColumnSpacing="28"
+              Padding="20,6,20,10"
+              BackgroundColor="{AppThemeBinding Light={StaticResource Sign}, Dark={StaticResource SignNight}}">
+            <controls:Figure IsOnSign="True" Caption="on the road" Value="{Binding OnTheRoad}"/>
+            <controls:Figure Grid.Column="1" IsOnSign="True" Caption="km today" Value="{Binding Distance}"/>
+            <controls:Figure Grid.Column="2" IsOnSign="True" Caption="stops" Value="{Binding Stops}"/>
+            <controls:Figure Grid.Column="3" IsOnSign="True" Caption="alerts" Value="{Binding Alerts}"/>
+            <HorizontalStackLayout Grid.Column="4" Spacing="7" HorizontalOptions="End" VerticalOptions="Center">
+                <Ellipse WidthRequest="9" HeightRequest="9" Fill="#FFC933" VerticalOptions="Center">
+                    <Ellipse.Triggers>
+                        <DataTrigger TargetType="Ellipse" Binding="{Binding IsLive}" Value="True">
+                            <Setter Property="Fill" Value="#7CE3B8"/>
+                        </DataTrigger>
+                    </Ellipse.Triggers>
+                </Ellipse>
+                <Label Text="Offline" TextColor="{StaticResource OnSign}" FontSize="13" Padding="0,2,0,0">
+                    <Label.Triggers>
+                        <DataTrigger TargetType="Label" Binding="{Binding IsLive}" Value="True">
+                            <Setter Property="Text" Value="Live"/>
+                        </DataTrigger>
+                    </Label.Triggers>
+                </Label>
+            </HorizontalStackLayout>
+        </Grid>
+
+        <controls:MapView x:Name="FleetMap" Grid.Row="1"/>
+
+        <!-- The vehicle that was tapped -->
+        <Border Grid.Row="1"
+                Style="{StaticResource Card}"
+                IsVisible="{Binding Selected, Converter={StaticResource IsNotNull}}"
+                WidthRequest="310"
+                Margin="12,12,12,40"
+                HorizontalOptions="End"
+                VerticalOptions="End">
+            <VerticalStackLayout Spacing="12">
+                <Grid ColumnDefinitions="*,Auto">
+                    <VerticalStackLayout Spacing="6">
+                        <controls:PlateView Text="{Binding Selected.VehicleName}"/>
+                        <Label Text="{Binding Selected.DriverText}" Style="{StaticResource Meta}"/>
+                    </VerticalStackLayout>
+                    <ImageButton Grid.Column="1"
+                                 Source="close.png"
+                                 Command="{Binding CloseSelectedCommand}"
+                                 SemanticProperties.Description="Close"
+                                 WidthRequest="32" HeightRequest="32" Padding="6"
+                                 Margin="0,-6,-6,0"
+                                 VerticalOptions="Start"/>
+                </Grid>
+
+                <Label Text="{Binding Selected.SpeedText}" FontFamily="OverpassBold" FontSize="22"/>
+
+                <VerticalStackLayout Spacing="8" IsVisible="{Binding Selected.Trip, Converter={StaticResource IsNotNull}}">
+                    <controls:StopsTrack Total="{Binding Selected.Trip.StopsTotal}" Done="{Binding Selected.Trip.StopsCompleted}"/>
+                    <Label Text="{Binding Selected.Trip.NextStopText}" Style="{StaticResource Meta}"/>
+                    <Button Text="Open trip" Command="{Binding OpenTripCommand}" Margin="0,6,0,0"/>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </Border>
+
+        <Border Grid.Row="1"
+                Style="{StaticResource Card}"
+                HorizontalOptions="Center" VerticalOptions="Center"
+                IsVisible="{Binding Message, Converter={toolkit:IsStringNotNullOrEmptyConverter}}">
+            <Label Text="{Binding Message}" Style="{StaticResource Message}"/>
+        </Border>
+
+        <ActivityIndicator Grid.Row="1" IsRunning="{Binding IsLoading}" IsVisible="{Binding IsLoading}"/>
     </Grid>
 </ContentPage>

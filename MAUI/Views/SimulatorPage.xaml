@@ -2,82 +2,81 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:MAUI.ViewModels"
+             xmlns:models="clr-namespace:MAUI.Models"
+             xmlns:controls="clr-namespace:MAUI.Controls"
              x:Class="MAUI.Views.SimulatorPage"
              x:DataType="vm:SimulatorViewModel"
              Title="Simulator">
 
-    <Grid RowDefinitions="250, *">
+    <controls:MapSplit>
 
-        <WebView x:Name="SimMapWebView"
-                 Grid.Row="0"
-                 Source="map.html"/>
+        <controls:MapView x:Name="SimMap"/>
 
-        <ScrollView Grid.Row="1">
-            <VerticalStackLayout Padding="0,16" Spacing="16">
+        <ScrollView BackgroundColor="{AppThemeBinding Light={StaticResource Panel}, Dark={StaticResource PanelNight}}">
+            <VerticalStackLayout Padding="20,16" Spacing="20">
 
-                <Label Text="Active trip" Style="{StaticResource SectionHeaderLabelStyle}" FontSize="14"/>
-                <Border Style="{StaticResource FieldContainerStyle}">
-                    <Picker ItemsSource="{Binding ActiveTrips}"
-                            SelectedItem="{Binding SelectedTrip}"
-                            ItemDisplayBinding="{Binding VehicleName}"
-                            Title="Select a trip"/>
-                </Border>
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="Active trip" Style="{StaticResource Name}"/>
+                    <controls:Field>
+                        <Picker ItemsSource="{Binding ActiveTrips}"
+                                SelectedItem="{Binding SelectedTrip}"
+                                ItemDisplayBinding="{Binding VehicleName, x:DataType=models:TripModel}"
+                                Title="Select a trip"/>
+                    </controls:Field>
+                    <Button Text="Load Stops"
+                            Command="{Binding InitializeCommand}"
+                            Style="{StaticResource Secondary}"
+                            Margin="0,6,0,0"
+                            IsEnabled="{Binding IsNotRunning}"/>
+                </VerticalStackLayout>
 
-                <Button Text="Load Stops"
-                        Command="{Binding InitializeCommand}"
-                        Style="{StaticResource SecondaryButtonStyle}"
-                        IsEnabled="{Binding IsNotRunning}"/>
+                <VerticalStackLayout Spacing="2">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="Speed" Style="{StaticResource Name}"/>
+                        <Label Grid.Column="1" Text="{Binding SpeedMultiplier, StringFormat='{0}×'}" Style="{StaticResource Name}"/>
+                    </Grid>
+                    <Slider Minimum="1" Maximum="20"
+                            Value="{Binding SpeedMultiplier}"
+                            IsEnabled="{Binding IsNotRunning}"/>
+                </VerticalStackLayout>
 
-                <Label Text="{Binding SpeedMultiplier, StringFormat='Speed multiplier: {0}x'}"
-                       Style="{StaticResource SectionHeaderLabelStyle}"
-                       FontSize="14"/>
-                <Slider Minimum="1" Maximum="20"
-                        Value="{Binding SpeedMultiplier}"
-                        IsEnabled="{Binding IsNotRunning}"/>
-
-                <Border Style="{StaticResource CardStyle}" Padding="14">
-                    <VerticalStackLayout Spacing="6">
-                        <Label Text="{Binding StatusText}" Style="{StaticResource CardTitleLabelStyle}" FontSize="14"/>
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                            <Label Grid.Column="0"
-                                   Text="{Binding CurrentLatitude,  StringFormat='Lat {0:F6}'}"
-                                   Style="{StaticResource MetaLabelStyle}"/>
-                            <Label Grid.Column="1"
-                                   Text="{Binding CurrentLongitude, StringFormat='Lng {0:F6}'}"
-                                   Style="{StaticResource MetaLabelStyle}"
-                                   HorizontalOptions="End"/>
-                        </Grid>
-                        <ProgressBar Progress="{Binding WaypointRatio}"/>
-
-                        <Label Text="{Binding WaypointProgress, StringFormat='{0} waypoints sent'}"
-                               Style="{StaticResource MetaLabelStyle}"/>
-                    </VerticalStackLayout>
-                </Border>
-
-                <Grid ColumnDefinitions="*, *, *" ColumnSpacing="8">
-                    <Button Grid.Column="0"
-                            Text="▶ Start"
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                    <Button Text="Start"
                             Command="{Binding StartCommand}"
-                            IsEnabled="{Binding IsNotRunning}"
-                            Style="{StaticResource PrimaryButtonStyle}"/>
+                            IsEnabled="{Binding IsNotRunning}"/>
                     <Button Grid.Column="1"
-                            Text="⏹ Stop"
+                            Text="Stop"
+                            Style="{StaticResource Destructive}"
                             Command="{Binding StopCommand}"
-                            IsEnabled="{Binding IsRunning}"
-                            Style="{StaticResource DestructiveButtonStyle}"/>
+                            IsEnabled="{Binding IsRunning}"/>
                     <Button Grid.Column="2"
-                            Text="↺ Reset"
+                            Text="Reset"
+                            Style="{StaticResource Secondary}"
                             Command="{Binding ResetCommand}"
-                            IsEnabled="{Binding IsNotRunning}"
-                            Style="{StaticResource SecondaryButtonStyle}"/>
+                            IsEnabled="{Binding IsNotRunning}"/>
                 </Grid>
 
-                <ActivityIndicator IsRunning="{Binding IsLoading}"
-                                   IsVisible="{Binding IsLoading}"
-                                   HorizontalOptions="Center"/>
+                <BoxView Style="{StaticResource Separator}"/>
 
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{Binding StatusText}" Style="{StaticResource Heading}" LineBreakMode="WordWrap"/>
+                    <ProgressBar Progress="{Binding WaypointRatio}"/>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Style="{StaticResource Meta}">
+                            <Label.Text>
+                                <MultiBinding StringFormat="{}{0} of {1} waypoints sent">
+                                    <Binding Path="WaypointProgress"/>
+                                    <Binding Path="WaypointTotal"/>
+                                </MultiBinding>
+                            </Label.Text>
+                        </Label>
+                        <Label Grid.Column="1" Text="{Binding PositionText}" Style="{StaticResource Meta}"/>
+                    </Grid>
+                </VerticalStackLayout>
+
+                <Label Text="{Binding Message}" Style="{StaticResource Meta}" LineBreakMode="WordWrap"/>
+                <ActivityIndicator IsRunning="{Binding IsLoading}" IsVisible="{Binding IsLoading}"/>
             </VerticalStackLayout>
         </ScrollView>
-
-    </Grid>
+    </controls:MapSplit>
 </ContentPage>

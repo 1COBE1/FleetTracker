@@ -16,7 +16,7 @@ public record LocationUpdated(
     double Longitude,
     double Speed,
     double Heading,
-    double DistanceDelta,       // ← NEW: computed before AppendAsync, carried in event
+    double DistanceDelta,       // km since the trip's previous ping
     DateTimeOffset Timestamp
 ) : DomainEvent;
 
@@ -27,11 +27,10 @@ public record EtaChanged(
     DateTimeOffset NewEta
 ) : DomainEvent;
 
-
 public record HarshBrakeReported(
     Guid TripId,
     Guid VehicleId,
-    string VehicleName,         // ← NEW: needed for replay correctness
+    string VehicleName,         // stored so replay doesn't need a vehicle lookup
     double Latitude,
     double Longitude,
     double DecelerationG,
@@ -54,6 +53,14 @@ public record PlannedStop(
     double Latitude,
     double Longitude
 );
+
+public record StopApproached(
+    Guid TripId,
+    Guid StopId,
+    int SequenceNumber,
+    string StopName,
+    DateTimeOffset ApproachedAt
+) : DomainEvent;
 
 public record StopCompleted(
     Guid TripId,

@@ -1,6 +1,56 @@
-@API_HostAddress = http://localhost:5108
+@host = http://localhost:5108
+@vehicleId = 00000000-0000-0000-0000-000000000000
+@tripId = 00000000-0000-0000-0000-000000000000
 
-GET {{API_HostAddress}}/weatherforecast/
-Accept: application/json
+### Register a vehicle (copy vehicleId from the response)
+POST {{host}}/api/vehicles/register
+Content-Type: application/json
 
-###
+{ "licensePlate": "SK-1234-AB", "model": "Ford Transit" }
+
+### List vehicles
+GET {{host}}/api/vehicles
+
+### Start a trip (copy tripId from the response)
+POST {{host}}/api/trips/start
+Content-Type: application/json
+
+{
+  "vehicleId": "{{vehicleId}}",
+  "vehicleName": "SK-1234-AB",
+  "driverName": "Demo Driver",
+  "stops": [
+    { "name": "Depot", "address": "Skopje", "latitude": 41.9981, "longitude": 21.4254 },
+    { "name": "Customer", "address": "Skopje", "latitude": 42.0045, "longitude": 21.4100 }
+  ]
+}
+
+### Send a location update
+POST {{host}}/api/location/update
+Content-Type: application/json
+
+{ "tripId": "{{tripId}}", "vehicleId": "{{vehicleId}}", "latitude": 41.9990, "longitude": 21.4230, "speed": 45, "heading": 290 }
+
+### Report a harsh brake
+POST {{host}}/api/location/harsh-brake
+Content-Type: application/json
+
+{ "tripId": "{{tripId}}", "vehicleId": "{{vehicleId}}", "latitude": 41.9990, "longitude": 21.4230, "decelerationG": 0.8 }
+
+### Active trips
+GET {{host}}/api/trips/active
+
+### Totals since a moment, for the web dashboard
+GET {{host}}/api/dashboard/summary?since=2026-01-01T00:00:00Z
+
+### Trips since a moment, with their stops and alerts
+GET {{host}}/api/dashboard/timeline?since=2026-01-01T00:00:00Z
+
+### Latest harsh brakes
+GET {{host}}/api/dashboard/alerts?limit=10
+
+### End the trip
+POST {{host}}/api/trips/{{tripId}}/end
+
+### Replay the trip
+GET {{host}}/api/trips/{{tripId}}/replay

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>FleetTracker</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2300664a'/%3E%3Cpath d='M16 6l8 19-8-4.5L8 25z' fill='white'/%3E%3C/svg%3E">
+    <!-- Before anything is drawn, so a page in night colors doesn't flash white -->
+    <script>if (localStorage.theme) document.documentElement.dataset.theme = localStorage.theme;</script>
+    <link rel="stylesheet" href="https://unpkg.com/@fontsource-variable/overpass@6.0.0/index.css" crossorigin="anonymous"
+          integrity="sha384-gzk4sltfH5QkXSRAlrsoIY7VYrTMqVskx6UvIos+tnZHVu3lB2pcNx47VhZ+Y2PB">
+    <link rel="stylesheet" href="https://unpkg.com/@fontsource-variable/overpass-mono@6.0.0/index.css" crossorigin="anonymous"
+          integrity="sha384-+I86DWi2Wl36XQyQ+kw+yeX5jTownh+vvfxWCKzwYFyOpMMAVf2HYp+ME8sQV3NL">
+    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css" crossorigin="anonymous"
+          integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK">
+    <link rel="stylesheet" href="signs.css">
+    <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+    <!-- Icons from Tabler Icons (tabler.io, MIT license) -->
+    <svg hidden>
+        <symbol id="icon-all" viewBox="0 0 24 24"><path d="M16 4h4v4M14 10l6-6M8 20H4v-4M4 20l6-6M16 20h4v-4M14 14l6 6M8 4H4v4M4 4l6 6"/></symbol>
+        <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+        <symbol id="icon-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+        <symbol id="icon-close" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+        <symbol id="icon-check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol>
+        <symbol id="icon-start" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
+        <symbol id="icon-alert" viewBox="0 0 24 24"><path d="M12 9v4M10.363 3.591L2.257 17.125a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636-2.87L13.637 3.59a1.914 1.914 0 0 0-3.274 0zM12 16h.01"/></symbol>
+        <symbol id="icon-end" viewBox="0 0 24 24"><path d="M5 5a5 5 0 0 1 7 0a5 5 0 0 0 7 0v9a5 5 0 0 1-7 0a5 5 0 0 0-7 0zM5 21v-7"/></symbol>
+        <symbol id="icon-day" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M3 12h1m8-9v1m8 8h1m-9 8v1M5.6 5.6l.7.7m12.1-.7l-.7.7m0 11.4l.7.7m-12.1-.7l-.7.7"/></symbol>
+        <symbol id="icon-night" viewBox="0 0 24 24"><path d="M12 3h.393a7.5 7.5 0 0 0 7.92 12.446A9 9 0 1 1 12 2.992z"/></symbol>
+    </svg>
+
+    <header class="sign">
+        <h1>FleetTracker</h1>
+        <dl>
+            <div><dt>on the road</dt><dd id="on-the-road">–</dd></div>
+            <div><dt>km driven today</dt><dd id="distance">–</dd></div>
+            <div><dt>stops today</dt><dd id="stops">–</dd></div>
+            <div><dt>alerts today</dt><dd id="alerts">–</dd></div>
+        </dl>
+        <span id="connection" class="connection" role="status">Connecting</span>
+        <button id="theme" class="theme" type="button" aria-label="Switch between day and night colors">
+            <svg class="icon to-night" aria-hidden="true"><use href="#icon-night"/></svg>
+            <svg class="icon to-day" aria-hidden="true"><use href="#icon-day"/></svg>
+        </button>
+    </header>
+
+    <main>
+        <div id="map"></div>
+        <p id="no-map" class="empty" hidden>The map can’t be shown: this browser has WebGL turned off. The rest of the page works.</p>
+
+        <div class="tools">
+            <button id="show-all" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-all"/></svg>Show all</button>
+            <button id="zoom-in" type="button" aria-label="Zoom in"><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg></button>
+            <button id="zoom-out" type="button" aria-label="Zoom out"><svg class="icon" aria-hidden="true"><use href="#icon-minus"/></svg></button>
+        </div>
+
+        <!-- map.js takes the colors of the route from here -->
+        <div id="key" class="key">
+            <i class="edge" hidden></i>
+            <span><i class="slow"></i>under 30 km/h</span>
+            <span><i class="normal"></i>30 to 50</span>
+            <span><i class="fast"></i>over 50</span>
+        </div>
+
+        <section id="trip" class="trip" aria-label="Selected vehicle" hidden>
+            <header>
+                <div>
+                    <h2 id="trip-vehicle" class="plate"></h2>
+                    <p id="trip-driver"></p>
+                </div>
+                <button id="close-trip" type="button" aria-label="Close trip"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button>
+            </header>
+
+            <p id="trip-parked"></p>
+
+            <div id="trip-details">
+                <dl>
+                    <div><dt>Speed</dt><dd><span id="trip-speed"></span> <small>km/h</small></dd></div>
+                    <div><dt>Driven</dt><dd><span id="trip-distance"></span> <small>km</small></dd></div>
+                    <div><dt>Alerts</dt><dd id="trip-alerts"></dd></div>
+                </dl>
+
+                <h3>Stops</h3>
+                <ol id="trip-stops" class="stops"></ol>
+
+                <h3>Event stream <span id="trip-event-count"></span></h3>
+                <ol id="trip-events" class="events"></ol>
+            </div>
+        </section>
+    </main>
+
+    <div class="panel">
+        <section class="board">
+            <header class="columns">
+                <h2>Trips</h2>
+                <div id="axis" class="axis" aria-hidden="true"></div>
+            </header>
+            <ul id="vehicles"></ul>
+            <p id="no-vehicles" class="empty" hidden>
+                No vehicles yet. Stop the API and start it with some:<br>
+                <code>dotnet run --project API -- demo</code>
+            </p>
+        </section>
+
+        <section class="activity">
+            <h2>Activity</h2>
+            <ol id="activity"></ol>
+            <p id="no-activity" class="empty">Stops, alerts and finished trips appear here.</p>
+        </section>
+    </div>
+
+    <!-- A row on the board -->
+    <template id="vehicle-row">
+        <li>
+            <button type="button" class="columns">
+                <span class="who"><span class="plate"></span><small class="driver"></small></span>
+                <span class="track" aria-hidden="true"></span>
+                <span class="status"><span class="speed"></span><small class="arrival"></small></span>
+            </button>
+        </li>
+    </template>
+
+    <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js" crossorigin="anonymous"
+            integrity="sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF"></script>
+    <script src="https://unpkg.com/@microsoft/signalr@10.0.0/dist/browser/signalr.min.js" crossorigin="anonymous"
+            integrity="sha384-WlPNGnp2GG/eMuGnbuG2p5ov9pzHsqoPQbzjOz61V608d7JfDa+3abt0YOoyUwU5"></script>
+    <script type="module" src="dashboard.js"></script>
+</body>
+</html>

@@ -11,9 +11,10 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\FleetTracker.Domain\FleetTracker.Domain.csproj" />
 		<ProjectReference Include="..\Infrastructure\Infrastructure.csproj" />
 		<ProjectReference Include="..\Application\Application.csproj" />
+		<!-- Only for demo mode -->
+		<ProjectReference Include="..\Simulator\Simulator.csproj" />
 	</ItemGroup>
 
 </Project>
