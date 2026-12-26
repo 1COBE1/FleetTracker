@@ -24,7 +24,7 @@ public partial class TripDetailsViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool isLoading;
 
-    // NEW — events for the map
+    // Events for the map
     public event Action<IEnumerable<TripStopModel>>? OnStopsLoaded;
     public event Action<double, double>? OnVehicleUpdated;
     public event Action<Guid, string>? OnStopStatusChanged;
@@ -39,7 +39,7 @@ public partial class TripDetailsViewModel : ObservableObject, IDisposable
         _signalR.OnTripStatusChanged += OnTripStatusChanged;
         _signalR.OnStopApproaching += OnStopApproaching;
         _signalR.OnStopCompleted += OnStopCompleted;
-        _signalR.OnLocationUpdated += OnLocationUpdated; // NEW
+        _signalR.OnLocationUpdated += OnLocationUpdated;
     }
 
     [RelayCommand]
@@ -84,6 +84,10 @@ public partial class TripDetailsViewModel : ObservableObject, IDisposable
             await _tripService.EndTripAsync(Trip.TripId);
             Trip = await _tripService.GetByIdAsync(Trip.TripId);
         }
+        catch (HttpRequestException ex)
+        {
+            await Shell.Current.DisplayAlert("Couldn't end the trip", ex.Message, "OK");
+        }
         finally
         {
             IsLoading = false;
@@ -108,7 +112,7 @@ public partial class TripDetailsViewModel : ObservableObject, IDisposable
         });
     }
 
-    // NEW — push vehicle position to map
+    // Push vehicle position to map
     private void OnLocationUpdated(LocationUpdateModel update)
     {
         if (update.TripId != Trip?.TripId) return;
@@ -128,7 +132,7 @@ public partial class TripDetailsViewModel : ObservableObject, IDisposable
             stop.Status = "Active";
             Stops[index] = stop;
 
-            // NEW — update map marker
+            // Update map marker
             OnStopStatusChanged?.Invoke(model.StopId, "Active");
         });
     }
@@ -147,7 +151,7 @@ public partial class TripDetailsViewModel : ObservableObject, IDisposable
                 stop.ActualArrival = model.ArrivedAt;
                 Stops[index] = stop;
 
-                // NEW — update map marker
+                // Update map marker
                 OnStopStatusChanged?.Invoke(model.StopId, "Completed");
             }
 

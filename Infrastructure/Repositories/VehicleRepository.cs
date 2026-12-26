@@ -28,6 +28,15 @@ public class VehicleRepository
             });
     }
 
+    public async Task<bool> ExistsAsync(Guid vehicleId)
+    {
+        using var connection = new SqlConnection(_connectionString);
+        return await connection.ExecuteScalarAsync<bool>(@"
+            SELECT CASE WHEN EXISTS (
+                SELECT 1 FROM LiveMapView WHERE VehicleId = @VehicleId
+            ) THEN 1 ELSE 0 END",
+            new { VehicleId = vehicleId });
+    }
 
     public async Task<IEnumerable<dynamic>> GetAllVehiclesAsync()
     {

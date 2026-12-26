@@ -1,5 +1,6 @@
 ﻿using FleetTracker.Application.DTOs;
 using FleetTracker.Domain.Notifications;
+using FleetTracker.Domain.Enums;
 using FleetTracker.Domain.Events;
 using FleetTracker.Infrastructure.Repositories;
 using FleetTracker.API.Hubs;
@@ -35,7 +36,8 @@ public class SignalRHandler : INotificationHandler<EventPersisted>
 
             case HarshBrakeReported e:
                 await _hub.Clients.All.SendAsync("SafetyAlert",
-                    new SafetyAlertDto(e.VehicleId, e.VehicleName, e.Latitude, e.Longitude, e.DecelerationG, e.Timestamp), ct);
+                    new SafetyAlertDto(e.TripId, e.VehicleId, e.VehicleName, nameof(AlertType.HarshBrake),
+                        e.Latitude, e.Longitude, e.DecelerationG, e.Timestamp.UtcDateTime), ct);
                 break;
 
             // For trip-level status changes, read the full model from the projection

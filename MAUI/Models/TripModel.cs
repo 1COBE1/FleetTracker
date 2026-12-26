@@ -7,9 +7,12 @@ public class TripModel
     public string VehicleName { get; set; } = string.Empty;
     public string DriverName { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
-    public DateTime StartedAt { get; set; }
-    public DateTime? EndedAt { get; set; }
-    public DateTime? EstimatedArrival { get; set; }
+
+    // The API sends UTC; the app shows local time
+    public DateTime StartedAt { get; set => field = value.ToLocalTime(); }
+    public DateTime? EndedAt { get; set => field = value?.ToLocalTime(); }
+    public DateTime? EstimatedArrival { get; set => field = value?.ToLocalTime(); }
+
     public double DistanceTraveled { get; set; }
     public double CurrentSpeed { get; set; }
     public int StopsTotal { get; set; }

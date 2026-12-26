@@ -10,6 +10,8 @@ public class TripStopModel
     public double Latitude { get; set; }
     public double Longitude { get; set; }
     public string Status { get; set; } = string.Empty;
-    public DateTime? EstimatedArrival { get; set; }
-    public DateTime? ActualArrival { get; set; }
+
+    // The API sends UTC; the app shows local time
+    public DateTime? EstimatedArrival { get; set => field = value?.ToLocalTime(); }
+    public DateTime? ActualArrival { get; set => field = value?.ToLocalTime(); }
 }

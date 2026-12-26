@@ -44,7 +44,6 @@ public class TripsController : ControllerBase
         return Ok(stops);
     }
 
-    // Fix #1: this endpoint was missing — MAUI AlertService called it but got 404
     [HttpGet("{tripId}/alerts")]
     public async Task<IActionResult> GetAlerts(Guid tripId)
     {

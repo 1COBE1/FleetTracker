@@ -45,8 +45,7 @@
                 <!-- Scrollable event log — significant events only -->
                 <CollectionView x:Name="EventLogView"
                                 ItemsSource="{Binding EventLog}"
-                                HeightRequest="90"
-                                IsScrollAnimated="False">
+                                HeightRequest="90">
                     <CollectionView.ItemsLayout>
                         <LinearItemsLayout Orientation="Vertical" ItemSpacing="1"/>
                     </CollectionView.ItemsLayout>

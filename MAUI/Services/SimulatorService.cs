@@ -14,9 +14,11 @@ public class SimulatorService
     private const int PointsBetweenStops = 30;
 
     public event Action<SimulatorWaypoint>? OnPositionChanged;
-    public event Action? OnSimulationCompleted;
+    public event Action? OnSimulationCompleted;         // every waypoint was sent
+    public event Action<string>? OnSimulationFailed;    // the API rejected or missed an update
 
     public bool IsRunning => _state?.IsRunning ?? false;
+    public int WaypointCount => _state?.Waypoints.Count ?? 0;
 
     public SimulatorService(IHttpClientFactory httpClientFactory)
     {
@@ -44,15 +46,17 @@ public class SimulatorService
 
         _state.IsRunning = true;
         _cts = new CancellationTokenSource();
+        var token = _cts.Token;
 
         // Base interval: 1 second / multiplier
         var intervalMs = Math.Max(100, 1000 / speedMultiplier);
 
         try
         {
-            while (_state.CurrentWaypointIndex < _state.Waypoints.Count
-       && !_cts.Token.IsCancellationRequested)
+            while (_state.CurrentWaypointIndex < _state.Waypoints.Count)
             {
+                token.ThrowIfCancellationRequested();
+
                 var waypoint = _state.Waypoints[_state.CurrentWaypointIndex];
 
                 double heading = 0;
@@ -74,26 +78,24 @@ public class SimulatorService
                 {
                     Latitude = waypoint.Latitude,
                     Longitude = waypoint.Longitude,
-                    Speed = speed  // pass the generated speed
+                    Speed = speed
                 });
 
                 _state.CurrentWaypointIndex++;
 
-                try
-                {
-                    await Task.Delay(intervalMs, _cts.Token);
-                }
-                catch (TaskCanceledException)
-                {
-                    break;
-                }
+                await Task.Delay(intervalMs, token);
             }
 
-
-            // All waypoints done
             OnSimulationCompleted?.Invoke();
         }
-        catch (TaskCanceledException) { /* stopped manually */ }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // Stopped by the user
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            OnSimulationFailed?.Invoke(ex.Message);
+        }
         finally
         {
             _state.IsRunning = false;
@@ -172,7 +174,7 @@ public class SimulatorService
         };
 
         var response = await _http.PostAsJsonAsync("/api/location/update", body);
-        response.EnsureSuccessStatusCode();
+        await response.EnsureSuccessOrThrowDetailAsync();
     }
 
     private async Task SendHarshBrakeAsync(SimulatorWaypoint waypoint)

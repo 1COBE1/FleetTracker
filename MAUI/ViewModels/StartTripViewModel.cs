@@ -91,6 +91,10 @@ public partial class StartTripViewModel : ObservableObject
             await Shell.Current.DisplayAlert("Success", "Trip started!", "OK");
             await Shell.Current.GoToAsync($"tripdetails?tripId={tripId}");
         }
+        catch (HttpRequestException ex)
+        {
+            await Shell.Current.DisplayAlert("Couldn't start the trip", ex.Message, "OK");
+        }
         finally
         {
             IsLoading = false;

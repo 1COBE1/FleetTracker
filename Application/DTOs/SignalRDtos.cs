@@ -16,10 +16,12 @@ public record StopCompletedDto(
 );
 
 public record SafetyAlertDto(
+    Guid TripId,
     Guid VehicleId,
     string VehicleName,
+    string AlertType,
     double Latitude,
     double Longitude,
     double DecelerationG,
-    DateTimeOffset OccurredAt
+    DateTime OccurredAt         // UTC, same shape as GET /api/trips/{tripId}/alerts
 );

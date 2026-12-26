@@ -1,6 +1,7 @@
+using System.Globalization;
+using System.Text.Json;
 using MAUI.Models;
 using MAUI.ViewModels;
-using System.IO;
 
 namespace MAUI.Views;
 
@@ -27,10 +28,7 @@ public partial class MainPage : ContentPage
         _isActive = true;
 
         await _vm.LoadVehiclesAsync();
-
-        // Load initial vehicles onto map after data loads
-        foreach (var vehicle in _vm.Vehicles)
-            await PushVehicleToMap(vehicle);
+        await PushAllVehiclesToMapAsync();
     }
 
     protected override void OnDisappearing()
@@ -39,73 +37,31 @@ public partial class MainPage : ContentPage
         base.OnDisappearing();
     }
 
-    private async void UpdateVehicleOnMap(VehicleModel vehicle)
-    {
-        await PushVehicleToMap(vehicle);
-    }
-
-    private async Task PushVehicleToMap(VehicleModel vehicle)
-    {
-        var js = $"updateVehicle('{vehicle.VehicleId}', {vehicle.Latitude}, {vehicle.Longitude}, '{vehicle.VehicleName}', {vehicle.Speed});";
-
-        var handlerPresent = FleetMapWebView?.Handler != null;
-        var source = FleetMapWebView?.Source?.ToString() ?? "null";
-
-#region agent log
-        try
-        {
-            var logLine =
-                $"{{\"sessionId\":\"845338\",\"runId\":\"post_fix\",\"hypothesisId\":\"H5\",\"location\":\"MainPage.xaml.cs:PushVehicleToMap\",\"message\":\"BeforeEvaluateJs\",\"data\":{{\"handlerPresent\":{handlerPresent.ToString().ToLower()},\"source\":\"{source}\",\"isActive\":{_isActive.ToString().ToLower()},\"isMapReady\":{_isMapReady.ToString().ToLower()}}},\"timestamp\":{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}}}{Environment.NewLine}";
-            File.AppendAllText("debug-845338.log", logLine);
-        }
-        catch
-        {
-        }
-#endregion
-
-        if (!_isActive || !_isMapReady)
-        {
-            return;
-        }
-
-        await MainThread.InvokeOnMainThreadAsync(async () =>
-        {
-            try
-            {
-                await FleetMapWebView.EvaluateJavaScriptAsync(js);
-            }
-            catch (Exception ex)
-            {
-#region agent log
-                try
-                {
-                    var logLine =
-                        $"{{\"sessionId\":\"845338\",\"runId\":\"post_fix\",\"hypothesisId\":\"H5\",\"location\":\"MainPage.xaml.cs:PushVehicleToMap\",\"message\":\"EvaluateJsException\",\"data\":{{\"exceptionType\":\"{ex.GetType().Name}\",\"handlerPresent\":{handlerPresent.ToString().ToLower()},\"source\":\"{source}\",\"isActive\":{_isActive.ToString().ToLower()},\"isMapReady\":{_isMapReady.ToString().ToLower()}}},\"timestamp\":{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}}}{Environment.NewLine}";
-                    File.AppendAllText("debug-845338.log", logLine);
-                }
-                catch
-                {
-                }
-#endregion
-                throw;
-            }
-        });
-    }
-
-    private void OnMapNavigated(object? sender, WebNavigatedEventArgs e)
+    private async void OnMapNavigated(object? sender, WebNavigatedEventArgs e)
     {
         _isMapReady = true;
 
-#region agent log
-        try
-        {
-            var logLine =
-                $"{{\"sessionId\":\"845338\",\"runId\":\"post_fix\",\"hypothesisId\":\"H5\",\"location\":\"MainPage.xaml.cs:OnMapNavigated\",\"message\":\"MapNavigated\",\"data\":{{\"url\":\"{e.Url}\"}},\"timestamp\":{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}}}{Environment.NewLine}";
-            File.AppendAllText("debug-845338.log", logLine);
-        }
-        catch
-        {
-        }
-#endregion
+        // The vehicles may have loaded before the map did
+        await PushAllVehiclesToMapAsync();
+    }
+
+    private async void UpdateVehicleOnMap(VehicleModel vehicle)
+        => await PushVehicleToMapAsync(vehicle);
+
+    private async Task PushAllVehiclesToMapAsync()
+    {
+        foreach (var vehicle in _vm.Vehicles.ToList())
+            await PushVehicleToMapAsync(vehicle);
+    }
+
+    private async Task PushVehicleToMapAsync(VehicleModel vehicle)
+    {
+        if (!_isActive || !_isMapReady || !vehicle.HasPosition) return;
+
+        // JavaScript needs "41.99", even where the system writes "41,99"
+        var js = string.Create(CultureInfo.InvariantCulture,
+            $"updateVehicle('{vehicle.VehicleId}', {vehicle.Latitude}, {vehicle.Longitude}, {JsonSerializer.Serialize(vehicle.VehicleName)}, {vehicle.Speed ?? 0});");
+
+        await MainThread.InvokeOnMainThreadAsync(() => FleetMapWebView.EvaluateJavaScriptAsync(js));
     }
 }

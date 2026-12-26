@@ -145,6 +145,25 @@ public class TripRepository
             new { TripId = tripId });
     }
 
+    public async Task<string?> GetTripStatusAsync(Guid tripId)
+    {
+        using var connection = new SqlConnection(_connectionString);
+        return await connection.QuerySingleOrDefaultAsync<string>(@"
+            SELECT Status FROM TripStatusView WHERE TripId = @TripId",
+            new { TripId = tripId });
+    }
+
+    public async Task<bool> HasActiveTripAsync(Guid vehicleId)
+    {
+        using var connection = new SqlConnection(_connectionString);
+        return await connection.ExecuteScalarAsync<bool>(@"
+            SELECT CASE WHEN EXISTS (
+                SELECT 1 FROM TripStatusView
+                WHERE VehicleId = @VehicleId AND Status = 'InProgress'
+            ) THEN 1 ELSE 0 END",
+            new { VehicleId = vehicleId });
+    }
+
     public async Task<IEnumerable<dynamic>> GetActiveTripsAsync()
     {
         using var connection = new SqlConnection(_connectionString);

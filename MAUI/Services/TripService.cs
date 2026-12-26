@@ -46,7 +46,7 @@ public class TripService
         };
 
         var response = await _http.PostAsJsonAsync("/api/trips/start", body);
-        response.EnsureSuccessStatusCode();
+        await response.EnsureSuccessOrThrowDetailAsync();
         var result = await response.Content.ReadFromJsonAsync<TripIdResponse>();
         return result!.TripId;
     }
@@ -54,7 +54,7 @@ public class TripService
     public async Task EndTripAsync(Guid tripId)
     {
         var response = await _http.PostAsync($"/api/trips/{tripId}/end", null);
-        response.EnsureSuccessStatusCode();
+        await response.EnsureSuccessOrThrowDetailAsync();
     }
 
     public async Task<List<TripModel>> GetCompletedTripsAsync()

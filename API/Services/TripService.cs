@@ -1,6 +1,7 @@
 using System.Text.Json;
 using FleetTracker.Application.DTOs;
 using FleetTracker.Domain.Events;
+using FleetTracker.Domain.Exceptions;
 using FleetTracker.Infrastructure.EventStore;
 using FleetTracker.Infrastructure.Repositories;
 
@@ -10,21 +11,30 @@ public class TripService
 {
     private readonly SqlEventStore _eventStore;
     private readonly TripRepository _tripRepository;
+    private readonly VehicleRepository _vehicleRepository;
     private readonly LocationRepository _locationRepository;
 
     public TripService(
         SqlEventStore eventStore,
         TripRepository tripRepository,
+        VehicleRepository vehicleRepository,
         LocationRepository locationRepository)
     {
         _eventStore = eventStore;
         _tripRepository = tripRepository;
+        _vehicleRepository = vehicleRepository;
         _locationRepository = locationRepository;
     }
 
     public async Task<Guid> StartTripAsync(
         Guid vehicleId, string vehicleName, string driverName, List<PlannedStop> stops)
     {
+        if (!await _vehicleRepository.ExistsAsync(vehicleId))
+            throw new EntityNotFoundException($"Vehicle {vehicleId} not found.");
+
+        if (await _tripRepository.HasActiveTripAsync(vehicleId))
+            throw new FleetRuleException($"{vehicleName} already has an active trip. End it before starting a new one.");
+
         var tripId = Guid.NewGuid();
 
         // Persist → ReadModelHandler: InsertTripAsync + InsertStopsAsync + UpdateVehicleStatus
@@ -38,7 +48,10 @@ public class TripService
     public async Task EndTripAsync(Guid tripId)
     {
         var trip = await _tripRepository.GetTripByIdAsync(tripId)
-            ?? throw new Exception($"Trip {tripId} not found");
+            ?? throw new EntityNotFoundException($"Trip {tripId} not found.");
+
+        if ((string)trip.Status != "InProgress")
+            throw new FleetRuleException("This trip has already ended.");
 
         // Persist → ReadModelHandler: EndTripAsync + UpdateVehicleStatus(Idle)
         //         → SignalRHandler: reads updated row, pushes TripStatusChanged
@@ -51,7 +64,7 @@ public class TripService
                 DateTimeOffset.UtcNow));
     }
 
-    // Read-side — unchanged
+    // Read side
     public async Task<dynamic?> GetTripByIdAsync(Guid tripId)
         => await _tripRepository.GetTripByIdAsync(tripId);
 

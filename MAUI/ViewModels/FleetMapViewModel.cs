@@ -45,8 +45,7 @@ public partial class FleetMapViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task NavigateToTripsAsync()
     {
-        // Shell route: FlyoutItem "home" > TabBar > ShellContent "trips"
-        await Shell.Current.GoToAsync("//home/trips");
+        await Shell.Current.GoToAsync("//core/trips");
     }
 
     private void OnLocationUpdated(LocationUpdateModel update)

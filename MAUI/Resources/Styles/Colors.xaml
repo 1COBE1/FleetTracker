@@ -39,8 +39,10 @@
     <!-- Semantic -->
     <Color x:Key="Success">#12B981</Color>
     <Color x:Key="SuccessBackground">#ECFDF3</Color>
+    <Color x:Key="SuccessBackgroundDark">#0C2A20</Color>
     <Color x:Key="Warning">#F97316</Color>
     <Color x:Key="WarningBackground">#FFF7ED</Color>
+    <Color x:Key="WarningBackgroundDark">#33200F</Color>
     <Color x:Key="Error">#EF4444</Color>
     <Color x:Key="ErrorBackground">#FEF2F2</Color>
     <Color x:Key="Info">#0EA5E9</Color>

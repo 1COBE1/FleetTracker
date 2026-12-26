@@ -21,10 +21,10 @@
 		<Nullable>enable</Nullable>
 
 		<!-- Display name -->
-		<ApplicationTitle>MAUI</ApplicationTitle>
+		<ApplicationTitle>FleetTracker</ApplicationTitle>
 
 		<!-- App Identifier -->
-		<ApplicationId>com.companyname.maui</ApplicationId>
+		<ApplicationId>com.fleettracker.app</ApplicationId>
 
 		<!-- Versions -->
 		<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
@@ -60,9 +60,9 @@
 
 	<ItemGroup>
 		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
-		<PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.3" />
-		<PackageReference Include="Microsoft.Extensions.Http" Version="10.0.3" />
-		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.3" />
+		<PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.16" />
+		<PackageReference Include="Microsoft.Extensions.Http" Version="10.0.16" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.16" />
 		<PackageReference Include="Microsoft.Maui.Controls" Version="10.0.30" />
 		<PackageReference Include="Microsoft.Maui.Controls.Compatibility" Version="10.0.30" />
 		<PackageReference Include="CommunityToolkit.Maui" Version="14.0.0" />

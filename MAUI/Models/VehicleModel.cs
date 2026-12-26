@@ -11,4 +11,7 @@ public class VehicleModel
     public string Status { get; set; } = string.Empty;
     public Guid? ActiveTripId { get; set; }
     public DateTime LastUpdateUtc { get; set; }
+
+    // The API stores a new vehicle at (0, 0) until its first location update
+    public bool HasPosition => Latitude is not (null or 0) || Longitude is not (null or 0);
 }

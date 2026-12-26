@@ -43,6 +43,20 @@ public class SqlEventStore
         await _publisher.Publish(new EventPersisted(@event));
     }
 
+    /// <summary>Returns the most recent event of one type in a stream, or null if there is none.</summary>
+    public async Task<TEvent?> ReadLastAsync<TEvent>(string streamId) where TEvent : DomainEvent
+    {
+        using var connection = new SqlConnection(_connectionString);
+        var eventData = await connection.QueryFirstOrDefaultAsync<string>(@"
+            SELECT TOP 1 EventData
+            FROM Events
+            WHERE StreamId = @StreamId AND EventType = @EventType
+            ORDER BY Version DESC",
+            new { StreamId = streamId, EventType = typeof(TEvent).Name });
+
+        return eventData is null ? null : JsonSerializer.Deserialize<TEvent>(eventData);
+    }
+
     public async Task<List<(string EventType, string EventData)>> ReadStreamAsync(string streamId)
     {
         using var connection = new SqlConnection(_connectionString);

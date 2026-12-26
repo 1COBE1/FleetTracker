@@ -120,10 +120,10 @@
                             <Border Style="{StaticResource CardStyle}" Margin="0,8" Padding="14">
                                 <Border.Triggers>
                                     <DataTrigger TargetType="Border" Binding="{Binding Status}" Value="Active">
-                                        <Setter Property="BackgroundColor" Value="{StaticResource WarningBackground}"/>
+                                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource WarningBackground}, Dark={StaticResource WarningBackgroundDark}}"/>
                                     </DataTrigger>
                                     <DataTrigger TargetType="Border" Binding="{Binding Status}" Value="Completed">
-                                        <Setter Property="BackgroundColor" Value="{StaticResource SuccessBackground}"/>
+                                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SuccessBackground}, Dark={StaticResource SuccessBackgroundDark}}"/>
                                     </DataTrigger>
                                 </Border.Triggers>
                                 <Grid ColumnDefinitions="Auto, *" ColumnSpacing="12">

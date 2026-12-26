@@ -36,7 +36,7 @@ public partial class SimulatorViewModel : ObservableObject, IDisposable
     private double currentLongitude;
 
     [ObservableProperty]
-    private double currentSpeed; // NEW
+    private double currentSpeed;
 
     [ObservableProperty]
     private int waypointProgress;
@@ -52,9 +52,8 @@ public partial class SimulatorViewModel : ObservableObject, IDisposable
     partial void OnWaypointTotalChanged(int value)
         => OnPropertyChanged(nameof(WaypointRatio));
 
-    // NEW — consumed by SimulatorPage to push to map
+    // Consumed by SimulatorPage to push to map
     public event Action<SimulatorWaypoint>? OnPositionChanged;
-    
 
     public bool IsNotRunning => !IsRunning;
 
@@ -68,6 +67,7 @@ public partial class SimulatorViewModel : ObservableObject, IDisposable
 
         _simulatorService.OnPositionChanged += OnSimulatorPositionChanged;
         _simulatorService.OnSimulationCompleted += OnSimulationCompleted;
+        _simulatorService.OnSimulationFailed += OnSimulationFailed;
     }
 
     [RelayCommand]
@@ -107,7 +107,7 @@ public partial class SimulatorViewModel : ObservableObject, IDisposable
 
             _simulatorService.Initialize(SelectedTrip, stops);
 
-            WaypointTotal = stops.Count * 30;
+            WaypointTotal = _simulatorService.WaypointCount;
             WaypointProgress = 0;
             StatusText = $"Ready — {stops.Count} stops, {WaypointTotal} waypoints";
         }
@@ -122,9 +122,9 @@ public partial class SimulatorViewModel : ObservableObject, IDisposable
     {
         if (_simulatorService.IsRunning) return;
 
-        if (SelectedTrip is null)
+        if (SelectedTrip is null || _simulatorService.WaypointCount == 0)
         {
-            await Shell.Current.DisplayAlert("Validation", "Select and initialize a trip first.", "OK");
+            await Shell.Current.DisplayAlert("Validation", "Select a trip and load its stops first.", "OK");
             return;
         }
 
@@ -154,16 +154,16 @@ public partial class SimulatorViewModel : ObservableObject, IDisposable
         StatusText = "Reset — ready to start again";
     }
 
-    // Renamed to avoid conflict with public event
     private void OnSimulatorPositionChanged(SimulatorWaypoint waypoint)
     {
         MainThread.BeginInvokeOnMainThread(() =>
         {
             CurrentLatitude = waypoint.Latitude;
             CurrentLongitude = waypoint.Longitude;
-            CurrentSpeed = waypoint.Speed; // NEW
+            CurrentSpeed = waypoint.Speed;
             WaypointProgress++;
-            StatusText = $"Waypoint {WaypointProgress} / {WaypointTotal}";
+            // The last update can arrive just after Stop; keep the "Stopped" text then
+            if (IsRunning) StatusText = $"Waypoint {WaypointProgress} / {WaypointTotal}";
 
             // Fire public event for the page to consume
             OnPositionChanged?.Invoke(waypoint);
@@ -178,9 +178,20 @@ public partial class SimulatorViewModel : ObservableObject, IDisposable
             StatusText = "✅ Simulation complete — all stops visited";
         });
     }
+
+    private void OnSimulationFailed(string reason)
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            IsRunning = false;
+            StatusText = $"Simulation stopped: {reason}";
+        });
+    }
+
     public void Dispose()
     {
         _simulatorService.OnPositionChanged -= OnSimulatorPositionChanged;
         _simulatorService.OnSimulationCompleted -= OnSimulationCompleted;
+        _simulatorService.OnSimulationFailed -= OnSimulationFailed;
     }
 }

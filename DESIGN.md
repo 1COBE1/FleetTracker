@@ -14,6 +14,7 @@ Tokens live in `MAUI/Resources/Styles/Colors.xaml`.
   - Outlines: `SurfaceOutline`, `SurfaceOutlineStrong`
 - **Semantic**
   - Success / Warning / Error / Info + matching `*Background`
+  - Cards with body text need the dark variant too (`SuccessBackgroundDark`, `WarningBackgroundDark`) via `AppThemeBinding`
 - **Spacing**
   - `SpacingXS/S/M/L/XL`
   - `CardPadding`
@@ -62,7 +63,7 @@ Use:
 Defined in `MAUI/AppShell.xaml`.
 
 - **Core tabs**: Live Fleet, Trips, History, Start
-- **Flyout tools**: Vehicles (Register Vehicle), Simulator
+- **Flyout**: Fleet (back to the core tabs), Vehicles (Register Vehicle), Simulator
 - **Primary actions**: prefer `ToolbarItem` (e.g., Map → Trips) instead of custom in-page headers.
 
 ## Map styling & overlays

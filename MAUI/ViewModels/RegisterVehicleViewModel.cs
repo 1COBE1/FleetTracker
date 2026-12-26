@@ -1,7 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MAUI.Services;
-//using static Android.Graphics.ColorSpace;
 
 namespace MAUI.ViewModels;
 
